@@ -2,7 +2,7 @@
 
 **Deutsch** | [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/Version-1.1.3-2271b1?style=flat-square)](readme.txt)
+[![Version](https://img.shields.io/badge/Version-1.1.4-2271b1?style=flat-square)](readme.txt)
 ![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4?style=flat-square&logo=php&logoColor=white)
 ![WordPress](https://img.shields.io/badge/WordPress-bis%207.1.0-21759b?style=flat-square&logo=wordpress&logoColor=white)
 ![ClassicPress](https://img.shields.io/badge/ClassicPress-2.7.3-03768e?style=flat-square)
@@ -34,6 +34,8 @@ Ein selbst gehostetes Newsletter-Plugin fuer ClassicPress. PS-eNewsletter verwal
 Bei Netzwerkinstallationen kann das Plugin netzwerkweit aktiviert werden. Das Menue erscheint im Netzwerk-Admin nur bei echter Netzwerkaktivierung.
 
 ## Typischer Ablauf
+
+Eine ausführliche Anleitung mit Screenshots für Administration, Redaktion und Abonnenten steht im [Handbuch](handbuch/README.md).
 
 ### Newsletter erstellen und senden
 

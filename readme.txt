@@ -4,7 +4,7 @@ Tags: newsletter
 Requires at least: 4.9
 Tested up to: WordPress 6.4 
 ClassicPress: 2.7.3
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -35,6 +35,7 @@ zu verbessern.
 == ChangeLog ==
 
 = 1.1.4 =
+* Handbuch mit Screenshots für Administration, Redaktion und Abonnenten ergänzt
 * Einfache Überschriften, Textabsätze und Schaltflächenbeschriftungen direkt in der Vorschau bearbeiten; formatierte Inhalte bleiben in den Einstellungen erhalten
 * Änderungen als nutzerbezogene Wiederherstellungsentwürfe getrennt vom gespeicherten Newsletter sichern, wiederherstellen oder verwerfen; Speicherkonflikte bestätigen
 * Test-Mails aus dem aktuellen Editorinhalt senden, ohne den Newsletter dabei automatisch zu speichern
