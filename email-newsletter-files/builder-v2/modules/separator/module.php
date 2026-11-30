@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Separator',
+	'label' => __( 'Trennlinie', 'email-newsletter' ),
 	'icon' => 'SE',
 	'defaults' => array(
 		'color' => '#d1d5db',

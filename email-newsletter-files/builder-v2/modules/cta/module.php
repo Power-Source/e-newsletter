@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Call To Action',
+	'label' => __( 'Aktionsbereich', 'email-newsletter' ),
 	'icon' => 'CA',
 	'defaults' => array(
 		'title' => 'Call to Action',

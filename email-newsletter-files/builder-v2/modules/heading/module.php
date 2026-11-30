@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Heading',
+	'label' => __( 'Überschrift', 'email-newsletter' ),
 	'icon' => 'H',
 	'defaults' => array(
 		'text' => 'Neue Überschrift',

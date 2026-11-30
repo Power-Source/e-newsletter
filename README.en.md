@@ -37,11 +37,15 @@ For multisite installations, the plugin can be network-activated. The menu is sh
 ### Create and send a newsletter
 
 1. Create a newsletter under **Newsletters**.
-2. Use the **Newsletter Builder** to compose modules, presets, branding, and the responsive preview.
-3. Send a test email to the configured preview address.
-4. Select recipient groups or roles and send immediately, schedule a date, or use WP-Cron.
+2. In the **Newsletter Builder**, add blocks from the left and select them in the preview. Double-click or press Enter to edit plain headings, paragraphs, and button labels directly; formatted content and shortcodes remain editable in the settings. Choose images, logos, and GIFs from the media library or enter their URLs manually. Expand templates, email styling, or the structure and columns when needed.
+3. Send a test email to the configured preview address; it uses the current editor content without saving the newsletter.
+4. Save the newsletter, select recipient groups or roles, and confirm the pre-send checklist. Warnings do not block delivery; links are checked for format only, not availability. Send immediately, schedule a date, or use WP-Cron. The checked content is captured when delivery starts; the subject and sender are read from the newsletter when each email is sent.
 
-The builder stores its structured state as newsletter metadata and writes the rendered HTML to the existing newsletter record. The versions view lets you review and restore earlier states.
+Changes are automatically saved as separate recovery drafts in the signed-in user's database metadata. Restore or discard them explicitly in the editor; they do not change the saved newsletter. Automatic recovery is limited to 2 MiB per draft; the editor displays a warning if saving fails. A successful manual save removes the related drafts, while other or subsequently modified drafts remain. If the newsletter has changed elsewhere, overwriting the newer version requires confirmation. Deleting the newsletter also deletes its recovery drafts.
+
+On a regular save the builder stores its structured state as newsletter metadata and writes the rendered HTML to the existing newsletter record. The versions view lets you review and restore earlier states.
+
+The dashboard offers an expandable getting-started guide. Manual delivery displays sent, undeliverable, and queued counts and stops on errors. Open rates and open-based reactivity are estimates: blocked images and automatic privacy or proxy requests can distort them.
 
 ### Campaigns and automations
 

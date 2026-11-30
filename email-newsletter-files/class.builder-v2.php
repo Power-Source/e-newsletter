@@ -82,6 +82,18 @@ class Email_Newsletter_Builder_V2 {
 			}
 		}
 
+		foreach ( array( 'divider' => 'separator', 'cta_box' => 'cta' ) as $duplicate => $canonical ) {
+			if ( isset( $modules[ $duplicate ], $modules[ $canonical ] )
+				&& $modules[ $duplicate ]['defaults'] === $modules[ $canonical ]['defaults']
+				&& empty( $modules[ $duplicate ]['fields'] )
+				&& empty( $modules[ $duplicate ]['render_callback'] )
+				&& empty( $modules[ $canonical ]['render_callback'] )
+				&& empty( $modules[ $duplicate ]['sanitize_callback'] )
+				&& empty( $modules[ $canonical ]['sanitize_callback'] ) ) {
+				$client_modules[ $duplicate ]['palette_duplicate_of'] = $canonical;
+			}
+		}
+
 		return $client_modules;
 	}
 
@@ -1179,7 +1191,7 @@ class Email_Newsletter_Builder_V2 {
 	}
 
 	function render_state_to_preview( $state ) {
-		return $this->render_full_email_document( $state, 'preview' );
+		return $this->render_full_email_document( $state, 'preview', 0, array( 'editor_preview' => true ) );
 	}
 
 	function render_newsletter_email( $newsletter_id, $mode = 'send', $context = array() ) {
@@ -1295,7 +1307,8 @@ class Email_Newsletter_Builder_V2 {
 						);
 						$content = $this->render_module_content( $module, $global, $mode, $context );
 						if ( '' !== $content ) {
-							$block_html[] = '<div style="margin:0 0 14px 0;padding:0;background:transparent;">' . $content . '</div>';
+							$editor_attribute = ! empty( $context['editor_preview'] ) ? ' data-enews-block-id="' . esc_attr( $module['id'] ) . '"' : '';
+							$block_html[] = '<div' . $editor_attribute . ' style="margin:0 0 14px 0;padding:0;background:transparent;">' . $content . '</div>';
 						}
 					}
 
@@ -1602,33 +1615,33 @@ class Email_Newsletter_Builder_V2 {
 			case 'preheader':
 				return $this->render_preheader_row( $settings, $global );
 			case 'header':
-				return $this->render_header_row( $settings, $global );
+				return $this->render_header_row( $settings, $global, $context );
 			case 'heading':
 				$tag = $settings['level'];
 				$heading_color_value = isset( $settings['color'] ) && '' !== trim( (string) $settings['color'] ) ? $settings['color'] : $heading_color;
 				$heading_font_size_value = isset( $settings['font_size'] ) && '' !== trim( (string) $settings['font_size'] ) ? intval( $settings['font_size'] ) : $heading_font_size;
 				$heading_style = 'margin:0 0 12px 0;color:' . esc_attr( $heading_color_value ) . ';font-size:' . intval( $heading_font_size_value ) . 'px;line-height:1.2;font-family:' . $font_family . ';font-weight:700;text-align:' . esc_attr( $settings['align'] ) . ';';
-				return '<' . $tag . ' style="' . $heading_style . '">' . esc_html( $settings['text'] ) . '</' . $tag . '>';
+				return '<' . $tag . $this->inline_field_attribute( $context, 'text', $settings['text'] ) . ' style="' . $heading_style . '">' . esc_html( $settings['text'] ) . '</' . $tag . '>';
 			case 'text':
 				$text = wpautop( $settings['text'] );
 				$text_color_value = isset( $settings['color'] ) && '' !== trim( (string) $settings['color'] ) ? $settings['color'] : $paragraph_color;
 				$text_font_size_value = isset( $settings['font_size'] ) && '' !== trim( (string) $settings['font_size'] ) ? intval( $settings['font_size'] ) : $paragraph_font_size;
 				$text_style = 'color:' . esc_attr( $text_color_value ) . ';font-size:' . intval( $text_font_size_value ) . 'px;line-height:1.7;font-family:' . $font_family . ';text-align:' . esc_attr( $settings['align'] ) . ';margin:0 0 16px 0;';
 				$styled_text = $this->apply_inline_text_styles( $text, $text_color_value, $text_font_size_value, $font_family, $settings['align'] );
-				return '<div style="' . $text_style . '">' . $styled_text . '</div>';
+				return '<div' . $this->inline_field_attribute( $context, 'text', $settings['text'] ) . ' style="' . $text_style . '">' . $styled_text . '</div>';
 			case 'button':
-				return $this->render_button_markup( $settings['label'], $settings['url'], $settings['background'], $settings['color'], $settings['radius'], $settings['align'], $font_family );
+				return $this->render_button_markup( $settings['label'], $settings['url'], $settings['background'], $settings['color'], $settings['radius'], $settings['align'], $font_family, $context, 'label' );
 			case 'image':
 				return $this->render_image_row( $settings, $global );
 			case 'hero':
-				return $this->render_hero_row( $settings, $global );
+				return $this->render_hero_row( $settings, $global, $context );
 			case 'columns_2':
 				$left = $is_preview ? do_shortcode( $settings['left_html'] ) : $settings['left_html'];
 				$right = $is_preview ? do_shortcode( $settings['right_html'] ) : $settings['right_html'];
 				return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="50%" valign="top" style="padding-right:' . intval( $settings['gap'] / 2 ) . 'px;background:' . esc_attr( $settings['left_background'] ) . ';">' . $left . '</td><td width="50%" valign="top" style="padding-left:' . intval( $settings['gap'] / 2 ) . 'px;background:' . esc_attr( $settings['right_background'] ) . ';">' . $right . '</td></tr></table>';
 			case 'cta_box':
 			case 'cta':
-				return $this->render_cta_row( $settings, $global );
+				return $this->render_cta_row( $settings, $global, $context );
 			case 'divider':
 			case 'separator':
 				return '<div style="height:' . intval( $settings['thickness'] ) . 'px;line-height:' . intval( $settings['thickness'] ) . 'px;background:' . esc_attr( $settings['color'] ) . ';font-size:0;">&nbsp;</div>';
@@ -1664,6 +1677,13 @@ class Email_Newsletter_Builder_V2 {
 		}
 
 		return apply_filters( 'enews_builder_v2_rendered_module_content', '', $module, $global, $mode, $context, $this );
+	}
+
+	function inline_field_attribute( $context, $field, $value ) {
+		if ( empty( $context['editor_preview'] ) || ! is_string( $value ) || preg_match( '/[<>{}\[\]]|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/i', $value ) ) {
+			return '';
+		}
+		return ' data-enews-edit-field="' . esc_attr( $field ) . '"';
 	}
 
 	function render_image_row( $settings, $global ) {
@@ -1706,7 +1726,7 @@ class Email_Newsletter_Builder_V2 {
 		return $html;
 	}
 
-	function render_header_row( $settings, $global ) {
+	function render_header_row( $settings, $global, $context = array() ) {
 		$logo = '';
 		if ( ! empty( $settings['logo_url'] ) ) {
 			$logo_img = '<img src="' . esc_url( $settings['logo_url'] ) . '" alt="' . esc_attr( $settings['logo_alt'] ) . '" style="display:block;max-width:220px;width:100%;height:auto;border:0;">';
@@ -1716,8 +1736,8 @@ class Email_Newsletter_Builder_V2 {
 			$logo = '<div style="margin:0 0 12px 0;">' . $logo_img . '</div>';
 		}
 
-		$title = ! empty( $settings['title'] ) ? '<div style="font-size:28px;line-height:1.2;font-weight:700;margin:0 0 6px 0;">' . esc_html( $settings['title'] ) . '</div>' : '';
-		$subtitle = ! empty( $settings['subtitle'] ) ? '<div style="font-size:15px;line-height:1.5;opacity:0.9;">' . esc_html( $settings['subtitle'] ) . '</div>' : '';
+		$title = ! empty( $settings['title'] ) ? '<div' . $this->inline_field_attribute( $context, 'title', $settings['title'] ) . ' style="font-size:28px;line-height:1.2;font-weight:700;margin:0 0 6px 0;">' . esc_html( $settings['title'] ) . '</div>' : '';
+		$subtitle = ! empty( $settings['subtitle'] ) ? '<div' . $this->inline_field_attribute( $context, 'subtitle', $settings['subtitle'] ) . ' style="font-size:15px;line-height:1.5;opacity:0.9;">' . esc_html( $settings['subtitle'] ) . '</div>' : '';
 
 		if ( '' === $logo && '' === $title && '' === $subtitle ) {
 			return '';
@@ -1726,7 +1746,7 @@ class Email_Newsletter_Builder_V2 {
 		return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . esc_attr( $settings['background'] ) . ';"><tr><td style="padding:28px 24px;text-align:' . esc_attr( $settings['align'] ) . ';font-family:' . esc_attr( $global['font_family'] ) . ';color:' . esc_attr( $settings['text_color'] ) . ';">' . $logo . $title . $subtitle . '</td></tr></table>';
 	}
 
-	function render_hero_row( $settings, $global ) {
+	function render_hero_row( $settings, $global, $context = array() ) {
 		$image = '';
 		if ( ! empty( $settings['image_url'] ) ) {
 			$image = '<tr><td style="padding:0 0 18px 0;"><img src="' . esc_url( $settings['image_url'] ) . '" alt="' . esc_attr( $settings['image_alt'] ) . '" style="display:block;width:100%;height:auto;border:0;border-radius:12px;"></td></tr>';
@@ -1734,35 +1754,35 @@ class Email_Newsletter_Builder_V2 {
 
 		$eyebrow = '';
 		if ( ! empty( $settings['eyebrow'] ) ) {
-			$eyebrow = '<div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:0.9;margin:0 0 10px 0;font-weight:700;">' . esc_html( $settings['eyebrow'] ) . '</div>';
+			$eyebrow = '<div' . $this->inline_field_attribute( $context, 'eyebrow', $settings['eyebrow'] ) . ' style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:0.9;margin:0 0 10px 0;font-weight:700;">' . esc_html( $settings['eyebrow'] ) . '</div>';
 		}
 
 		$text = '';
 		if ( ! empty( $settings['text'] ) ) {
-			$text = '<div style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">' . wpautop( $settings['text'] ) . '</div>';
+			$text = '<div' . $this->inline_field_attribute( $context, 'text', $settings['text'] ) . ' style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">' . wpautop( $settings['text'] ) . '</div>';
 		}
 
 		$button = '';
 		if ( ! empty( $settings['button_label'] ) ) {
-			$button = $this->render_button_markup( $settings['button_label'], $settings['button_url'], $settings['button_background'], $settings['button_color'], 8, $settings['align'], $global['font_family'] );
+			$button = $this->render_button_markup( $settings['button_label'], $settings['button_url'], $settings['button_background'], $settings['button_color'], 8, $settings['align'], $global['font_family'], $context, 'button_label' );
 		}
 
 		$hero_text_color = isset( $settings['text_color'] ) && '' !== trim( (string) $settings['text_color'] ) ? $settings['text_color'] : $this->get_array_value( $global, 'text_color', '#374151' );
 		$hero_background = isset( $settings['background'] ) && '' !== trim( (string) $settings['background'] ) ? $settings['background'] : $this->get_array_value( $global, 'content_background', '#ffffff' );
-		$html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . esc_attr( $hero_background ) . ';border:1px solid #dbe7f3;border-radius:18px;overflow:hidden;"><tbody>' . $image . '<tr><td style="padding:28px 24px 24px 24px;color:' . esc_attr( $hero_text_color ) . ';font-family:' . esc_attr( $global['font_family'] ) . ';text-align:' . esc_attr( $settings['align'] ) . ';font-size:16px;line-height:1.7;">' . $eyebrow . '<div style="font-size:34px;line-height:1.15;font-weight:700;margin:0 0 12px 0;">' . esc_html( $settings['title'] ) . '</div>' . $text . $button . '</td></tr></tbody></table>';
+		$html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . esc_attr( $hero_background ) . ';border:1px solid #dbe7f3;border-radius:18px;overflow:hidden;"><tbody>' . $image . '<tr><td style="padding:28px 24px 24px 24px;color:' . esc_attr( $hero_text_color ) . ';font-family:' . esc_attr( $global['font_family'] ) . ';text-align:' . esc_attr( $settings['align'] ) . ';font-size:16px;line-height:1.7;">' . $eyebrow . '<div' . $this->inline_field_attribute( $context, 'title', $settings['title'] ) . ' style="font-size:34px;line-height:1.15;font-weight:700;margin:0 0 12px 0;">' . esc_html( $settings['title'] ) . '</div>' . $text . $button . '</td></tr></tbody></table>';
 
 		return $html;
 	}
 
-	function render_cta_row( $settings, $global ) {
+	function render_cta_row( $settings, $global, $context = array() ) {
 		$button = '';
 		if ( ! empty( $settings['button_label'] ) ) {
-			$button = $this->render_button_markup( $settings['button_label'], $settings['button_url'], $settings['button_background'], $settings['button_color'], 8, $settings['align'], $global['font_family'] );
+			$button = $this->render_button_markup( $settings['button_label'], $settings['button_url'], $settings['button_background'], $settings['button_color'], 8, $settings['align'], $global['font_family'], $context, 'button_label' );
 		}
 
 		$cta_text_color = isset( $settings['text_color'] ) && '' !== trim( (string) $settings['text_color'] ) ? $settings['text_color'] : $this->get_array_value( $global, 'text_color', '#374151' );
 		$cta_background = isset( $settings['background'] ) && '' !== trim( (string) $settings['background'] ) ? $settings['background'] : '#eff6ff';
-		$html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . esc_attr( $cta_background ) . ';border:1px solid #dbe7f3;border-radius:18px;overflow:hidden;"><tr><td style="padding:28px 24px;color:' . esc_attr( $cta_text_color ) . ';font-family:' . esc_attr( $global['font_family'] ) . ';text-align:' . esc_attr( $settings['align'] ) . ';font-size:16px;line-height:1.7;"><div style="font-size:28px;line-height:1.2;font-weight:700;margin:0 0 10px 0;">' . esc_html( $settings['title'] ) . '</div><div style="font-size:16px;line-height:1.7;margin:0 0 18px 0;">' . wpautop( $settings['text'] ) . '</div>' . $button . '</td></tr></table>';
+		$html = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . esc_attr( $cta_background ) . ';border:1px solid #dbe7f3;border-radius:18px;overflow:hidden;"><tr><td style="padding:28px 24px;color:' . esc_attr( $cta_text_color ) . ';font-family:' . esc_attr( $global['font_family'] ) . ';text-align:' . esc_attr( $settings['align'] ) . ';font-size:16px;line-height:1.7;"><div' . $this->inline_field_attribute( $context, 'title', $settings['title'] ) . ' style="font-size:28px;line-height:1.2;font-weight:700;margin:0 0 10px 0;">' . esc_html( $settings['title'] ) . '</div><div' . $this->inline_field_attribute( $context, 'text', $settings['text'] ) . ' style="font-size:16px;line-height:1.7;margin:0 0 18px 0;">' . wpautop( $settings['text'] ) . '</div>' . $button . '</td></tr></table>';
 
 		return $html;
 	}
@@ -1872,12 +1892,12 @@ class Email_Newsletter_Builder_V2 {
 		return $html;
 	}
 
-	function render_button_markup( $label, $url, $background, $color, $radius, $align, $font_family ) {
+	function render_button_markup( $label, $url, $background, $color, $radius, $align, $font_family, $context = array(), $field = '' ) {
 		if ( empty( $label ) ) {
 			return '';
 		}
 
-		return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="' . esc_attr( $align ) . '"><tr><td bgcolor="' . esc_attr( $background ) . '" style="border-radius:' . intval( $radius ) . 'px;background:' . esc_attr( $background ) . ';"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:12px 22px;color:' . esc_attr( $color ) . ';text-decoration:none;font-family:' . esc_attr( $font_family ) . ';font-size:16px;font-weight:700;line-height:1.2;">' . esc_html( $label ) . '</a></td></tr></table>';
+		return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="' . esc_attr( $align ) . '"><tr><td bgcolor="' . esc_attr( $background ) . '" style="border-radius:' . intval( $radius ) . 'px;background:' . esc_attr( $background ) . ';"><a' . $this->inline_field_attribute( $context, $field, $label ) . ' href="' . esc_url( $url ) . '" style="display:inline-block;padding:12px 22px;color:' . esc_attr( $color ) . ';text-decoration:none;font-family:' . esc_attr( $font_family ) . ';font-size:16px;font-weight:700;line-height:1.2;">' . esc_html( $label ) . '</a></td></tr></table>';
 	}
 
 	function build_products_shortcode( $settings ) {

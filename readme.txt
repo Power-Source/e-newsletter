@@ -34,6 +34,20 @@ zu verbessern.
 
 == ChangeLog ==
 
+= 1.1.4 =
+* Einfache Überschriften, Textabsätze und Schaltflächenbeschriftungen direkt in der Vorschau bearbeiten; formatierte Inhalte bleiben in den Einstellungen erhalten
+* Änderungen als nutzerbezogene Wiederherstellungsentwürfe getrennt vom gespeicherten Newsletter sichern, wiederherstellen oder verwerfen; Speicherkonflikte bestätigen
+* Test-Mails aus dem aktuellen Editorinhalt senden, ohne den Newsletter dabei automatisch zu speichern
+* Versand-Checkliste für den gespeicherten Newsletter mit Hinweisen und ausdrücklicher Bestätigung vor dem Versandstart ergänzt
+* Bilder, Logos und GIFs im Editor direkt aus der Mediathek auswählen; die URL kann weiterhin manuell eingegeben werden
+* Einstiegshilfe im Dashboard und Hinweise zur begrenzten Aussagekraft von Öffnungsraten und Reaktivität ergänzt
+* Manuellen Versandfortschritt anhand der tatsächlichen Warteschlangenstände anzeigen und bei Fehlern sicher anhalten
+* Newsletter-Editor mit zentraler Vorschau und direkt auswählbaren Bausteinen überarbeitet
+* Baustein-Einstellungen und Aktionen schneller erreichbar; Vorlagen, Mail-Rahmen und Struktur bei Bedarf aufklappbar
+* Editor für schmalere Bildschirme angepasst, Bausteinleiste ein- und ausblendbar und Beschriftungen verständlicher gestaltet
+* Englische Übersetzungen für die überarbeitete Bedienoberfläche ergänzt
+* Bausteinleiste mit verständlichen Symbolen, kompakten Einträgen und eindeutigen Bezeichnungen überarbeitet; identische Bausteine zusammengefasst
+
 = 1.1.3 =
 * Englische Sprachdateien aktualisiert und Textdomain-Laden korrigiert
 * Debug-Logging nur bei Aktivierung; Logdatei unter wp-content/uploads/e-newsletter/ abgelegt

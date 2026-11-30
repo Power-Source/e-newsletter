@@ -10,6 +10,8 @@
 	var presets = config.presets || {};
 	var paletteEl = document.getElementById('enews-builder-v2-palette');
 	var moduleSearchEl = document.getElementById('enews-builder-v2-module-search');
+	var appEl = document.getElementById('enews-builder-v2-app');
+	var togglePaletteEl = document.getElementById('enews-builder-v2-toggle-palette');
 	var canvasEl = document.getElementById('enews-builder-v2-canvas');
 	var settingsEl = document.getElementById('enews-builder-v2-settings-panel');
 	var selectionMetaEl = document.getElementById('enews-builder-v2-selection-meta');
@@ -34,11 +36,29 @@
 	var idCounter = 0;
 	var previewFrame = null;
 	var previewStatusEl = null;
+	var previewScrollTop = 0;
+	var globalSettingsOpen = false;
 	var selectedPresetId = '';
 	var history = [];
 	var historyIndex = -1;
 	var isRestoringHistory = false;
 	var previewMode = 'desktop';
+	var recoveryStatusEl = document.getElementById('enews-recovery-status');
+	var recoveryRetryEl = document.getElementById('enews-recovery-retry');
+	var recoveryAvailableEl = document.getElementById('enews-recovery-available');
+	var recoveryListEl = document.getElementById('enews-recovery-list');
+	var recoveryIdEl = document.getElementById('enews-recovery-id');
+	var recoveryRestoredIdEl = document.getElementById('enews-recovery-restored-id');
+	var recoveryRestoredRevisionEl = document.getElementById('enews-recovery-restored-revision');
+	var recoveryId = config.recoveryId;
+	var recoveryBase = config.recoveryBase;
+	var recoveryTimer = null;
+	var recoveryRequest = null;
+	var recoverySequence = 0;
+	var recoveryReady = false;
+	var recoverySubmitting = false;
+	var recoveryDrafts = config.recoveryDrafts || [];
+	var inlineEditing = null;
 
 	var hiddenSettingKeys = {
 		lock_full_width: true,
@@ -124,6 +144,7 @@
 	};
 
 	var state = normalizeState(config.state || {});
+	var recoverySavedState = JSON.stringify(state);
 	replaceHistory(state);
 
 	function uid(prefix) {
@@ -166,6 +187,7 @@
 		isRestoringHistory = true;
 		historyIndex = nextIndex;
 		state = normalizeState(JSON.parse(history[historyIndex]));
+		if (subjectInputEl) subjectInputEl.value = state.global.subject || '';
 		isRestoringHistory = false;
 		renderAll();
 		saveStateToInput();
@@ -377,6 +399,7 @@
 		column.blocks.splice(index, 0, block);
 		selected = { section: path.section, row: path.row, column: path.column, blockId: block.id };
 		afterStateChange();
+		resetSettingsScroll();
 	}
 
 	function getColumn(path) {
@@ -410,6 +433,26 @@
 			}
 		}
 		return null;
+	}
+
+	function selectBlock(blockId, focusCanvas) {
+		var path = getBlockPathById(blockId);
+		if (!path) return;
+		selected = { section: path.section, row: path.row, column: path.column, blockId: blockId };
+		renderCanvas();
+		renderSettings();
+		resetSettingsScroll();
+		updatePreviewSelection();
+		if (focusCanvas) {
+			Array.prototype.some.call(canvasEl.querySelectorAll('[data-block-id]'), function (element) {
+				if (element.dataset.blockId !== blockId) return false;
+				element.focus();
+				return true;
+			});
+		}
+		if (window.matchMedia('(max-width: 700px)').matches && settingsEl) {
+			settingsEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+		}
 	}
 
 	function moveBlock(sourcePath, targetPath) {
@@ -600,6 +643,136 @@
 		if (stateInputEl) {
 			stateInputEl.value = JSON.stringify(state);
 		}
+		if (recoveryReady) scheduleRecovery();
+	}
+
+	function recoveryRequestFor(operation, fields) {
+		var payload = new URLSearchParams();
+		payload.append('action', 'enews_builder_v2_recovery');
+		payload.append('nonce', config.recoveryNonce || '');
+		payload.append('newsletter_id', String(config.newsletterId || 0));
+		payload.append('operation', operation);
+		Object.keys(fields || {}).forEach(function (key) { payload.append(key, fields[key]); });
+		var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+		var timeout = window.setTimeout(function () { if (controller) controller.abort(); }, 15000);
+		return fetch(config.ajaxUrl, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+			body: payload.toString(),
+			credentials: 'same-origin',
+			signal: controller ? controller.signal : undefined
+		}).then(function (response) {
+			return response.json();
+		}).then(function (json) {
+			if (!json || !json.success) {
+				throw new Error(json && json.data && json.data.message ? json.data.message : t('recoveryActionError', 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden.'));
+			}
+			return json.data || {};
+		}).finally(function () {
+			window.clearTimeout(timeout);
+		});
+	}
+
+	function scheduleRecovery() {
+		window.clearTimeout(recoveryTimer);
+		if (!recoveryId || !recoveryBase || recoverySubmitting || JSON.stringify(state) === recoverySavedState) return;
+		recoveryStatusEl.textContent = t('recoverySaving', 'Wiederherstellungsentwurf wird gesichert …');
+		recoveryTimer = window.setTimeout(saveRecovery, 1200);
+	}
+
+	function saveRecovery() {
+		window.clearTimeout(recoveryTimer);
+		if (recoveryRequest) return recoveryRequest.then(function (success) {
+			return success ? saveRecovery() : false;
+		});
+		var snapshot = JSON.stringify(state);
+		if (snapshot === recoverySavedState) return Promise.resolve(true);
+		recoveryStatusEl.textContent = t('recoverySaving', 'Wiederherstellungsentwurf wird gesichert …');
+		recoverySequence += 1;
+		recoveryRequest = recoveryRequestFor('save', { draft_id: recoveryId, base: recoveryBase, state: snapshot, sequence: String(recoverySequence) })
+			.then(function () {
+				recoverySavedState = snapshot;
+				recoveryRetryEl.hidden = true;
+				recoveryStatusEl.textContent = t('recoverySaved', 'Wiederherstellungsentwurf separat gesichert.');
+				return true;
+			})
+			.catch(function (error) {
+				recoveryRetryEl.hidden = false;
+				recoveryStatusEl.textContent = t('recoveryError', 'Der Wiederherstellungsentwurf konnte nicht gesichert werden.') + ' ' + error.message;
+				return false;
+			})
+			.then(function (success) {
+				recoveryRequest = null;
+				if (success && !recoverySubmitting && JSON.stringify(state) !== recoverySavedState) scheduleRecovery();
+				return success;
+			});
+		return recoveryRequest;
+	}
+
+	function renderRecoveryDrafts() {
+		recoveryListEl.innerHTML = '';
+		recoveryDrafts.filter(function (draft) { return draft.id !== recoveryId; }).forEach(function (draft) {
+			var option = document.createElement('option');
+			option.value = draft.id;
+			option.textContent = new Date(draft.updated * 1000).toLocaleString() + (draft.conflict ? ' — ' + t('recoveryChanged', 'gespeicherter Newsletter verändert') : '');
+			recoveryListEl.appendChild(option);
+		});
+		recoveryAvailableEl.hidden = !recoveryListEl.options.length;
+	}
+
+	function refreshRecoveryDrafts() {
+		return recoveryRequestFor('list').then(function (data) {
+			recoveryDrafts = data.drafts || [];
+			renderRecoveryDrafts();
+		}).catch(function (error) {
+			recoveryStatusEl.textContent = t('recoveryActionError', 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden.') + ' ' + error.message;
+		});
+	}
+
+	function selectedRecoveryDraft() {
+		return recoveryDrafts.filter(function (draft) { return draft.id === recoveryListEl.value; })[0];
+	}
+
+	function restoreRecovery() {
+		var draft = selectedRecoveryDraft();
+		if (!draft) return;
+		recoveryRequestFor('restore', { draft_id: draft.id, revision: draft.revision }).then(function (data) {
+			var message = t('recoveryConfirm', 'Diesen Entwurf wiederherstellen?');
+			if (data.conflict) message += '\n\n' + t('recoveryConflict', 'Der gespeicherte Newsletter wurde seit diesem Entwurf verändert.');
+			if (!window.confirm(message)) return;
+			var currentSnapshot = JSON.stringify(state);
+			return saveRecovery().then(function (saved) {
+				if (!saved) return;
+				if (JSON.stringify(state) !== currentSnapshot) {
+					recoveryStatusEl.textContent = t('recoveryEditedDuringRestore', 'Der Editor wurde während der Wiederherstellung geändert. Bitte versuche es erneut.');
+					return;
+				}
+				recoveryId = data.newId;
+				recoverySequence = 0;
+				recoveryIdEl.value = recoveryId;
+				recoveryRestoredIdEl.value = draft.id;
+				recoveryRestoredRevisionEl.value = draft.revision;
+				state = normalizeState(data.state);
+				if (subjectInputEl) subjectInputEl.value = state.global.subject || '';
+				selected = null;
+				pushHistorySnapshot();
+				saveStateToInput();
+				renderAll();
+				schedulePreview();
+				recoveryStatusEl.textContent = t('recoveryRestored', 'Entwurf wiederhergestellt.');
+				renderRecoveryDrafts();
+			});
+		}).catch(function (error) {
+			recoveryStatusEl.textContent = t('recoveryActionError', 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden.') + ' ' + error.message;
+		});
+	}
+
+	function discardRecovery() {
+		var draft = selectedRecoveryDraft();
+		if (!draft || !window.confirm(t('recoveryDiscardConfirm', 'Diesen Wiederherstellungsentwurf endgültig verwerfen?'))) return;
+		recoveryRequestFor('discard', { draft_id: draft.id, revision: draft.revision }).then(refreshRecoveryDrafts).catch(function (error) {
+			recoveryStatusEl.textContent = t('recoveryActionError', 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden.') + ' ' + error.message;
+		});
 	}
 
 	function syncSubjectIntoState() {
@@ -650,6 +823,7 @@
 			header: 'Struktur',
 			hero: 'Struktur',
 			separator: 'Struktur',
+			divider: 'Struktur',
 			spacer: 'Struktur',
 			footer: 'Struktur',
 			canspam: 'Struktur',
@@ -663,6 +837,7 @@
 			social: 'Medien',
 			button: 'Aktion',
 			cta: 'Aktion',
+			cta_box: 'Aktion',
 			products: 'Aktion'
 		};
 
@@ -671,6 +846,7 @@
 			header: 'Logo, Titel und visueller Einstieg für die Mail.',
 			hero: 'Großer Aufmacher mit Bild, Copy und CTA.',
 			separator: 'Trenner für klare visuelle Abschnitte.',
+			divider: 'Trenner für klare visuelle Abschnitte.',
 			spacer: 'Erzeugt bewusst Luft zwischen Blöcken.',
 			footer: 'Footer mit Firma, Adresse und Service-Links.',
 			canspam: 'Rechtlicher Footer mit Manage- und Unsubscribe-Links.',
@@ -684,6 +860,7 @@
 			social: 'Social Links mit Titel und Kanal-URLs.',
 			button: 'Einzelner Button für klare Aktionen.',
 			cta: 'Kompletter Call-to-Action-Bereich mit Copy.',
+			cta_box: 'Kompletter Call-to-Action-Bereich mit Copy.',
 			products: 'Produktblock mit Layout und Sichtbarkeitsoptionen.'
 		};
 
@@ -693,12 +870,30 @@
 		};
 	}
 
+	function getPaletteModuleTypes() {
+		return Object.keys(modules).filter(function (type) {
+			return !modules[type].palette_duplicate_of || !modules[modules[type].palette_duplicate_of];
+		});
+	}
+
+	function moduleLabel(type) {
+		var definition = modules[type];
+		if (!definition) return type;
+		var canonical = definition.palette_duplicate_of && modules[definition.palette_duplicate_of];
+		return (canonical && canonical.label) || definition.label || type;
+	}
+
 	function getFilteredModuleTypes() {
 		var term = moduleSearchEl ? String(moduleSearchEl.value || '').trim().toLowerCase() : '';
-		return Object.keys(modules).filter(function (type) {
+		return getPaletteModuleTypes().filter(function (type) {
 			var meta = getModuleMeta(type);
 			var label = String(modules[type].label || type).toLowerCase();
-			var haystack = [type, label, meta.category, meta.description].join(' ').toLowerCase();
+			var aliases = Object.keys(modules).filter(function (alias) {
+				return modules[alias].palette_duplicate_of === type;
+			}).map(function (alias) {
+				return alias + ' ' + (modules[alias].label || '');
+			});
+			var haystack = [type, label, meta.category, meta.description].concat(aliases).join(' ').toLowerCase();
 			return !term || haystack.indexOf(term) !== -1;
 		}).sort(function (left, right) {
 			return String(modules[left].label || left).localeCompare(String(modules[right].label || right), 'de');
@@ -733,6 +928,30 @@
 		renderPresets();
 	}
 
+	function paletteIcon(type) {
+		var icons = {
+			spacer: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+			header: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h4"/>',
+			footer: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18M7 17.5h4"/>',
+			preheader: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+			hero: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 13 5-5 4 4 2-2 5 5M7 17h7"/>',
+			separator: '<path d="M3 12h18"/>',
+			heading: '<path d="M5 5v14M15 5v14M5 12h10M19 11h2M20 11v8"/>',
+			text: '<path d="M4 6h16M4 10h16M4 14h16M4 18h11"/>',
+			html: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+			posts: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 8h5v5H6zM14 8h4M14 11h4M6 16h12"/>',
+			columns_2: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+			image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-3 5 5"/>',
+			giphy: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/>',
+			social: '<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="m8 11 8-4M8 13l8 4"/>',
+			button: '<rect x="3" y="7" width="18" height="10" rx="4"/><path d="M8 12h8"/>',
+			cta: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 11h7"/><rect x="7" y="14" width="8" height="3" rx="1"/>',
+			products: '<path d="M5 8h14l1 12H4L5 8ZM9 8V6a3 3 0 0 1 6 0v2"/>'
+		};
+		var content = icons[type] || icons[{ divider: 'separator', cta_box: 'cta' }[type]] || '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>';
+		return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + content + '</svg>';
+	}
+
 	function renderPalette() {
 		if (!paletteEl) {
 			return;
@@ -765,12 +984,13 @@
 				item.className = 'enews-builder-v2-palette-item';
 				item.dataset.moduleType = type;
 				item.draggable = true;
+				var label = modules[type].label || type;
+				item.setAttribute('aria-label', t('paletteAdd', '%s hinzufügen').replace('%s', label));
+				item.title = meta.description;
 				item.innerHTML = '' +
-					'<span class="enews-builder-v2-palette-icon">' + escapeHtml(modules[type].icon || type.substring(0, 2).toUpperCase()) + '</span>' +
-					'<span>' +
-						'<span class="enews-builder-v2-palette-label">' + escapeHtml(modules[type].label || type) + '</span>' +
-						'<span class="enews-builder-v2-palette-copy">' + escapeHtml(meta.description) + '</span>' +
-					'</span>';
+					'<span class="enews-builder-v2-palette-icon">' + paletteIcon(type) + '</span>' +
+					'<span class="enews-builder-v2-palette-label">' + escapeHtml(label) + '</span>' +
+					'<span class="enews-builder-v2-palette-add" aria-hidden="true">+</span>';
 
 				item.addEventListener('click', function () {
 					addBlock(type);
@@ -807,10 +1027,10 @@
 			sectionCard.className = 'enews-builder-v2-section';
 			sectionCard.innerHTML = '' +
 				'<div class="enews-builder-v2-section-head">' +
-				'<div class="enews-builder-v2-section-title"><strong>Section ' + (sectionIndex + 1) + '</strong><span class="enews-builder-v2-settings-box-copy">Container für ein oder mehrere Rows</span></div>' +
+				'<div class="enews-builder-v2-section-title"><strong>' + escapeHtml(t('section', 'Abschnitt')) + ' ' + (sectionIndex + 1) + '</strong></div>' +
 				'<div class="enews-builder-v2-inline-actions">' +
-				'<button type="button" data-act="add-row" class="button button-small">+ Row</button>' +
-				'<button type="button" data-act="delete-section" class="button button-small">Section löschen</button>' +
+				'<button type="button" data-act="add-row" class="button button-small">' + escapeHtml(t('addRow', '+ Zeile')) + '</button>' +
+				'<button type="button" data-act="delete-section" class="button button-small">' + escapeHtml(t('deleteSection', 'Abschnitt löschen')) + '</button>' +
 				'</div>' +
 				'</div>';
 
@@ -827,7 +1047,7 @@
 				var preset = getRowPresetValue(row.columns);
 				rowEl.innerHTML = '' +
 					'<div class="enews-builder-v2-row-head">' +
-					'<div class="enews-builder-v2-row-title"><span>Row ' + (rowIndex + 1) + '</span><span class="enews-builder-v2-settings-box-copy">Wähle das Spaltenlayout für diesen Abschnitt.</span></div>' +
+					'<div class="enews-builder-v2-row-title"><span>' + escapeHtml(t('row', 'Zeile')) + ' ' + (rowIndex + 1) + '</span></div>' +
 					'<div class="enews-builder-v2-inline-actions">' +
 					'<label>Layout</label>' +
 					'<select data-act="row-layout">' +
@@ -837,7 +1057,7 @@
 					'<option value="37"' + (preset === '37' ? ' selected' : '') + '>30/70</option>' +
 					'<option value="73"' + (preset === '73' ? ' selected' : '') + '>70/30</option>' +
 					'</select>' +
-					'<button type="button" data-act="delete-row" class="button button-small">Row löschen</button>' +
+					'<button type="button" data-act="delete-row" class="button button-small">' + escapeHtml(t('deleteRow', 'Zeile löschen')) + '</button>' +
 					'</div>' +
 					'</div>';
 
@@ -864,9 +1084,12 @@
 						blockEl.className = 'enews-builder-v2-block' + (selected && selected.blockId === block.id ? ' is-selected' : '');
 						blockEl.draggable = true;
 						blockEl.dataset.blockId = block.id;
+						blockEl.tabIndex = 0;
+						blockEl.setAttribute('role', 'group');
+						blockEl.setAttribute('aria-label', moduleLabel(block.type));
 						blockEl.innerHTML = '' +
 							'<div class="enews-builder-v2-block-head">' +
-							'<span class="enews-builder-v2-module-chip">' + escapeHtml(modules[block.type] ? modules[block.type].label : block.type) + '</span>' +
+							'<span class="enews-builder-v2-module-chip">' + escapeHtml(moduleLabel(block.type)) + '</span>' +
 							'<div class="enews-builder-v2-inline-actions">' +
 							'<button type="button" data-act="up" class="button button-small">' + escapeHtml(t('moveUp', 'Hoch')) + '</button>' +
 							'<button type="button" data-act="down" class="button button-small">' + escapeHtml(t('moveDown', 'Runter')) + '</button>' +
@@ -880,9 +1103,13 @@
 							if (event.target && event.target.closest && event.target.closest('button')) {
 								return;
 							}
-							selected = { section: sectionIndex, row: rowIndex, column: colIndex, blockId: block.id };
-							renderCanvas();
-							renderSettings();
+							selectBlock(block.id);
+						});
+						blockEl.addEventListener('keydown', function (event) {
+							if (event.target === blockEl && (event.key === 'Enter' || event.key === ' ')) {
+								event.preventDefault();
+								selectBlock(block.id, true);
+							}
 						});
 
 						blockEl.addEventListener('dragstart', function (event) {
@@ -914,7 +1141,7 @@
 					var addWrap = document.createElement('div');
 					addWrap.className = 'enews-builder-v2-add-hint';
 					var moduleSelect = document.createElement('select');
-					Object.keys(modules).forEach(function (type) {
+					getPaletteModuleTypes().forEach(function (type) {
 						var option = document.createElement('option');
 						option.value = type;
 						option.textContent = modules[type].label || type;
@@ -945,7 +1172,7 @@
 		var addSectionBtn = document.createElement('button');
 		addSectionBtn.type = 'button';
 		addSectionBtn.className = 'button button-secondary enews-builder-v2-add-section';
-		addSectionBtn.textContent = '+ Section';
+		addSectionBtn.textContent = t('addSection', '+ Abschnitt');
 		addSectionBtn.addEventListener('click', addSection);
 		canvasEl.appendChild(addSectionBtn);
 	}
@@ -1097,14 +1324,19 @@
 
 	function renderSettings() {
 		var focusState = captureSettingsFocusState();
+		var panel = settingsEl.closest('.enews-builder-v2-panel');
+		var scrollTop = panel ? panel.scrollTop : 0;
+		var previousGlobal = settingsEl.querySelector('.enews-builder-v2-global-settings');
+		if (previousGlobal) globalSettingsOpen = previousGlobal.open;
 		settingsEl.innerHTML = '';
 		if (selectionMetaEl) {
-			selectionMetaEl.textContent = 'Wähle einen Block im Canvas aus, um ihn zu bearbeiten.';
+			selectionMetaEl.textContent = t('selectBlockHint', 'Wähle einen Baustein in der Vorschau oder in der Struktur aus.');
 		}
 
-		var globalWrap = document.createElement('div');
-		globalWrap.className = 'enews-builder-v2-settings-box';
-		globalWrap.innerHTML = '<h3>' + escapeHtml(t('globalSettings', 'Mail-Rahmen & Branding')) + '</h3><p class="enews-builder-v2-settings-box-copy">Globale Breite, Farben und Typografie für die komplette Mail.</p>';
+		var globalWrap = document.createElement('details');
+		globalWrap.className = 'enews-builder-v2-settings-box enews-builder-v2-disclosure enews-builder-v2-global-settings';
+		globalWrap.open = globalSettingsOpen;
+		globalWrap.innerHTML = '<summary>' + escapeHtml(t('globalSettings', 'Mail-Rahmen & Branding')) + '</summary><p class="enews-builder-v2-settings-box-copy">' + escapeHtml(t('globalSettingsDescription', 'Breite, Farben und Schrift für den gesamten Newsletter.')) + '</p>';
 		appendField(globalWrap, 'subject', 'Betreff', state.global.subject, function (value) {
 			state.global.subject = value;
 			if (subjectInputEl && subjectInputEl.value !== value) subjectInputEl.value = value;
@@ -1131,25 +1363,43 @@
 		appendNumberField(globalWrap, 'section_gap', t('sectionGap', 'Abstand zwischen Modulen'), state.global.section_gap, 0, 60, function (value) {
 			updateGlobalSetting('section_gap', value);
 		});
-		settingsEl.appendChild(globalWrap);
-
 		var block = getSelectedBlock();
 		if (!block) {
 			var hint = document.createElement('div');
 			hint.className = 'enews-builder-v2-empty-state';
-			hint.textContent = 'Noch kein Block aktiv. Klicke im Canvas auf ein Modul, damit hier dessen Einstellungen erscheinen.';
+			hint.textContent = t('selectBlockHint', 'Wähle einen Baustein in der Vorschau oder in der Struktur aus.');
 			settingsEl.appendChild(hint);
+			settingsEl.appendChild(globalWrap);
+			restoreSettingsFocusState(focusState);
+			if (panel) panel.scrollTop = scrollTop;
 			return;
 		}
 
 		var path = getBlockPathById(block.id);
 		if (selectionMetaEl && path) {
-			selectionMetaEl.textContent = (modules[block.type] ? modules[block.type].label : block.type) + ' aktiv in Section ' + (path.section + 1) + ', Row ' + (path.row + 1) + ', Spalte ' + (path.column + 1) + '.';
+			selectionMetaEl.textContent = moduleLabel(block.type) + ' · ' + t('section', 'Abschnitt') + ' ' + (path.section + 1) + ', ' + t('row', 'Zeile') + ' ' + (path.row + 1) + ', ' + t('column', 'Spalte') + ' ' + (path.column + 1);
 		}
 
 		var blockWrap = document.createElement('div');
 		blockWrap.className = 'enews-builder-v2-settings-box';
-		blockWrap.innerHTML = '<h3>' + escapeHtml((modules[block.type] ? modules[block.type].label : block.type) + ' - Einstellungen') + '</h3><p class="enews-builder-v2-settings-box-copy">Direkte Konfiguration des aktuell selektierten Blocks.</p>';
+		blockWrap.innerHTML = '<h3>' + escapeHtml(moduleLabel(block.type)) + '</h3>';
+		var actions = document.createElement('div');
+		actions.className = 'enews-builder-v2-inline-actions enews-builder-v2-block-actions';
+		[
+			{ label: t('moveUp', 'Hoch'), action: function () { moveBlockByStep(block.id, -1); }, disabled: path.block === 0 },
+			{ label: t('moveDown', 'Runter'), action: function () { moveBlockByStep(block.id, 1); }, disabled: path.block === getColumn(path).blocks.length - 1 },
+			{ label: t('duplicate', 'Duplizieren'), action: function () { duplicateBlock(block.id); } },
+			{ label: t('remove', 'Löschen'), action: function () { removeBlock(block.id); } }
+		].forEach(function (item) {
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'button button-small';
+			button.textContent = item.label;
+			button.disabled = !!item.disabled;
+			button.addEventListener('click', item.action);
+			actions.appendChild(button);
+		});
+		blockWrap.appendChild(actions);
 		Object.keys(block.settings || {}).forEach(function (key) {
 			if (key.indexOf('__') === 0) return;
 			renderSmartField(blockWrap, key, block.settings[key], function (next) {
@@ -1157,7 +1407,14 @@
 			});
 		});
 		settingsEl.appendChild(blockWrap);
+		settingsEl.appendChild(globalWrap);
 		restoreSettingsFocusState(focusState);
+		if (panel) panel.scrollTop = scrollTop;
+	}
+
+	function resetSettingsScroll() {
+		var panel = settingsEl && settingsEl.closest('.enews-builder-v2-panel');
+		if (panel) panel.scrollTop = 0;
 	}
 
 	function captureSettingsFocusState() {
@@ -1258,12 +1515,16 @@
 		appendField(parent, field.key, label, String(value == null ? '' : value), onChange);
 	}
 
+	function fieldId(parent, key) {
+		return (parent.classList.contains('enews-builder-v2-global-settings') ? 'enews-global-' : 'enews-field-') + key;
+	}
+
 	function appendSelectField(parent, key, label, value, options, onChange) {
 		var field = document.createElement('div');
 		field.className = 'enews-builder-v2-field';
-		field.innerHTML = '<label for="enews-field-' + escapeHtml(key) + '">' + escapeHtml(label) + '</label>';
+		field.innerHTML = '<label for="' + escapeHtml(fieldId(parent, key)) + '">' + escapeHtml(label) + '</label>';
 		var select = document.createElement('select');
-		select.id = 'enews-field-' + key;
+		select.id = fieldId(parent, key);
 		options.forEach(function (optionData) {
 			var option = document.createElement('option');
 			option.value = optionData.value;
@@ -1281,24 +1542,56 @@
 	function appendField(parent, key, label, value, onChange) {
 		var field = document.createElement('div');
 		field.className = 'enews-builder-v2-field';
-		field.innerHTML = '<label for="enews-field-' + escapeHtml(key) + '">' + escapeHtml(label) + '</label>';
+		field.innerHTML = '<label for="' + escapeHtml(fieldId(parent, key)) + '">' + escapeHtml(label) + '</label>';
 		var input = document.createElement('input');
 		input.type = 'text';
-		input.id = 'enews-field-' + key;
+		input.id = fieldId(parent, key);
 		input.value = value || '';
+		var block = getSelectedBlock();
+		var imageKeys = { image: 'url', hero: 'image_url', header: 'logo_url', giphy: 'gif_url' };
 		input.addEventListener('input', function () {
+			if (block && block.type === 'image' && key === 'url') block.settings.media_id = 0;
 			onChange(input.value);
 		});
 		field.appendChild(input);
+		if (block && imageKeys[block.type] === key) {
+			var choose = document.createElement('button');
+			choose.type = 'button';
+			choose.className = 'button';
+			choose.textContent = t('chooseImage', 'Bild aus Mediathek wählen');
+			choose.addEventListener('click', function () {
+				if (!window.wp || !window.wp.media) {
+					window.alert(t('mediaUnavailable', 'Die Mediathek konnte nicht geöffnet werden.'));
+					return;
+				}
+				var frame = window.wp.media({ title: t('chooseImage', 'Bild aus Mediathek wählen'), library: { type: 'image' }, multiple: false });
+				frame.on('select', function () {
+					var attachment = frame.state().get('selection').first();
+					var image = attachment && attachment.toJSON();
+					var current = getSelectedBlock();
+					if (!image || !image.url || !current || current.id !== block.id) {
+						window.alert(t('mediaSelectionError', 'Das Bild konnte nicht übernommen werden.'));
+						return;
+					}
+					current.settings[key] = image.url;
+					if (block.type === 'image') current.settings.media_id = image.id;
+					var altKey = { image: 'alt', hero: 'image_alt', header: 'logo_alt', giphy: 'alt' }[block.type];
+					if (!current.settings[altKey] && image.alt) current.settings[altKey] = image.alt;
+					afterStateChange();
+				});
+				frame.open();
+			});
+			field.appendChild(choose);
+		}
 		parent.appendChild(field);
 	}
 
 	function appendTextAreaField(parent, key, label, value, onChange) {
 		var field = document.createElement('div');
 		field.className = 'enews-builder-v2-field';
-		field.innerHTML = '<label for="enews-field-' + escapeHtml(key) + '">' + escapeHtml(label) + '</label>';
+		field.innerHTML = '<label for="' + escapeHtml(fieldId(parent, key)) + '">' + escapeHtml(label) + '</label>';
 		var input = document.createElement('textarea');
-		input.id = 'enews-field-' + key;
+		input.id = fieldId(parent, key);
 		input.rows = 4;
 		input.value = value || '';
 		input.addEventListener('input', function () {
@@ -1311,12 +1604,12 @@
 	function appendNumberField(parent, key, label, value, min, max, onChange) {
 		var field = document.createElement('div');
 		field.className = 'enews-builder-v2-field';
-		field.innerHTML = '<label for="enews-field-' + escapeHtml(key) + '">' + escapeHtml(label) + '</label>';
+		field.innerHTML = '<label for="' + escapeHtml(fieldId(parent, key)) + '">' + escapeHtml(label) + '</label>';
 		var input = document.createElement('input');
 		input.type = 'number';
 		input.min = String(min);
 		input.max = String(max);
-		input.id = 'enews-field-' + key;
+		input.id = fieldId(parent, key);
 		input.value = String(value);
 		input.addEventListener('input', function () {
 			var parsed = parseInt(input.value, 10);
@@ -1330,10 +1623,10 @@
 	function appendColorField(parent, key, label, value, onChange) {
 		var field = document.createElement('div');
 		field.className = 'enews-builder-v2-field';
-		field.innerHTML = '<label for="enews-field-' + escapeHtml(key) + '">' + escapeHtml(label) + '</label>';
+		field.innerHTML = '<label for="' + escapeHtml(fieldId(parent, key)) + '">' + escapeHtml(label) + '</label>';
 		var input = document.createElement('input');
 		input.type = 'color';
-		input.id = 'enews-field-' + key;
+		input.id = fieldId(parent, key);
 		input.value = /^#([a-fA-F0-9]{3}|[a-fA-F0-9]{6})$/.test(String(value)) ? value : '#000000';
 		input.addEventListener('input', function () {
 			onChange(input.value);
@@ -1347,7 +1640,7 @@
 		field.className = 'enews-builder-v2-field enews-builder-v2-toggle';
 		var input = document.createElement('input');
 		input.type = 'checkbox';
-		input.id = 'enews-field-' + key;
+		input.id = fieldId(parent, key);
 		input.checked = !!checked;
 		input.addEventListener('change', function () {
 			onChange(input.checked);
@@ -1379,6 +1672,9 @@
 
 	function loadPreview() {
 		if (!previewEl) return;
+		if (inlineEditing) return;
+		previewRequestId += 1;
+		var requestId = previewRequestId;
 		var hasBlocks = false;
 		state.sections.forEach(function (section) {
 			(section.rows || []).forEach(function (row) {
@@ -1394,11 +1690,10 @@
 				previewFrame.remove();
 				previewFrame = null;
 			}
+			previewScrollTop = 0;
 			return;
 		}
 
-		previewRequestId += 1;
-		var requestId = previewRequestId;
 		setPreviewStatus(t('previewLoading', 'Vorschau wird aktualisiert ...'), false, true);
 		var payload = new URLSearchParams();
 		payload.append('action', 'enews_builder_v2_preview');
@@ -1448,10 +1743,167 @@
 			previewFrame = document.createElement('iframe');
 			previewFrame.className = 'enews-builder-v2-preview-frame';
 			previewFrame.setAttribute('title', 'Newsletter-Vorschau');
+			previewFrame.addEventListener('load', preparePreviewFrame);
 			previewEl.appendChild(previewFrame);
+		} else if (previewFrame.contentWindow) {
+			previewScrollTop = previewFrame.contentWindow.scrollY;
 		}
 		previewFrame.srcdoc = html;
 		applyPreviewMode();
+	}
+
+	function updatePreviewSelection() {
+		if (!previewFrame || !previewFrame.contentDocument) return;
+		previewFrame.contentDocument.querySelectorAll('[data-enews-block-id]').forEach(function (element) {
+			var isSelected = !!selected && element.dataset.enewsBlockId === selected.blockId;
+			element.classList.toggle('enews-preview-selected', isSelected);
+			if (element.getAttribute('role') === 'button') element.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+		});
+	}
+
+	function preparePreviewFrame() {
+		var doc = previewFrame.contentDocument;
+		if (!doc || !doc.body) return;
+		var style = doc.createElement('style');
+		style.textContent = '[data-enews-block-id]{cursor:pointer;outline:2px solid transparent;outline-offset:2px}' +
+			'[data-enews-block-id]:hover,[data-enews-block-id]:focus-visible{outline-color:#0f6cbd}' +
+			'[data-enews-block-id].enews-preview-selected{outline:3px solid #0f6cbd;outline-offset:2px}' +
+			'[data-enews-edit-field]{cursor:text}' +
+			'[data-enews-edit-field]:focus-visible,[data-enews-edit-field][contenteditable=true]{outline:2px dashed #0f6cbd;outline-offset:2px}';
+		doc.head.appendChild(style);
+		doc.querySelectorAll('[data-enews-block-id]').forEach(function (element) {
+			var path = getBlockPathById(element.dataset.enewsBlockId);
+			var block = path && getColumn(path).blocks[path.block];
+			element.tabIndex = 0;
+			element.setAttribute('role', element.querySelector('[data-enews-edit-field]') ? 'group' : 'button');
+			element.setAttribute('aria-label', block ? moduleLabel(block.type) : t('previewBlock', 'Baustein bearbeiten'));
+			element.querySelectorAll('a, button, input, select, textarea').forEach(function (control) {
+				control.tabIndex = -1;
+			});
+			element.querySelectorAll('[data-enews-edit-field]').forEach(function (field) {
+				var allowed = { heading: ['text'], text: ['text'], button: ['label'], header: ['title', 'subtitle'], hero: ['eyebrow', 'title', 'text', 'button_label'], cta: ['title', 'text', 'button_label'], cta_box: ['title', 'text', 'button_label'] };
+				var key = field.dataset.enewsEditField;
+				if (!block || !allowed[block.type] || allowed[block.type].indexOf(key) === -1 ||
+					typeof block.settings[key] !== 'string' || /[<>{}\[\]]|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/i.test(block.settings[key])) return;
+				field.tabIndex = 0;
+				field.setAttribute('role', 'button');
+				field.setAttribute('aria-label', t('inlineEdit', 'Direkt bearbeiten') + ': ' + (fieldLabelMap[key] || key));
+				field.setAttribute('title', t('inlineEditHint', 'Doppelklicken oder Eingabetaste zum Bearbeiten'));
+			});
+		});
+		doc.addEventListener('click', function (event) {
+			if (event.target.closest('a, button, input, select, textarea')) event.preventDefault();
+			if (inlineEditing && inlineEditing.element.contains(event.target)) return;
+			var block = event.target.closest('[data-enews-block-id]');
+			if (block) selectBlock(block.dataset.enewsBlockId);
+		});
+		doc.addEventListener('dblclick', function (event) {
+			var field = event.target.closest('[data-enews-edit-field][role=button]');
+			if (!field) return;
+			event.preventDefault();
+			startInlineEdit(field);
+		});
+		doc.addEventListener('keydown', function (event) {
+			if (inlineEditing) {
+				if (event.key === 'Escape') {
+					event.preventDefault();
+					finishInlineEdit(true);
+				} else if (event.key === 'Enter' && !inlineEditing.multiline) {
+					event.preventDefault();
+					finishInlineEdit(false);
+				}
+				return;
+			}
+			var field = event.target.closest('[data-enews-edit-field][role=button]');
+			if (field && (event.key === 'Enter' || event.key === ' ')) {
+				event.preventDefault();
+				startInlineEdit(field);
+				return;
+			}
+			var block = event.target.closest('[data-enews-block-id]');
+			if (block && (event.key === 'Enter' || event.key === ' ')) {
+				event.preventDefault();
+				selectBlock(block.dataset.enewsBlockId);
+			}
+		});
+		doc.addEventListener('submit', function (event) { event.preventDefault(); });
+		doc.addEventListener('drop', function (event) {
+			if (inlineEditing) event.preventDefault();
+		});
+		updatePreviewSelection();
+		if (previewFrame.contentWindow) previewFrame.contentWindow.scrollTo(0, previewScrollTop);
+	}
+
+	function startInlineEdit(element) {
+		var wrapper = element.closest('[data-enews-block-id]');
+		var path = wrapper && getBlockPathById(wrapper.dataset.enewsBlockId);
+		var block = path && getColumn(path).blocks[path.block];
+		var key = element.dataset.enewsEditField;
+		if (!block || typeof block.settings[key] !== 'string') return;
+		if (inlineEditing) finishInlineEdit(false);
+		window.clearTimeout(previewTimer);
+		previewRequestId += 1;
+		setPreviewStatus('', false, false);
+		selectBlock(block.id);
+		inlineEditing = { element: element, block: block, key: key, original: block.settings[key], multiline: key === 'text' && block.type !== 'heading' };
+		element.textContent = inlineEditing.original;
+		element.style.whiteSpace = 'pre-wrap';
+		element.setAttribute('contenteditable', 'true');
+		element.setAttribute('role', 'textbox');
+		element.setAttribute('aria-multiline', inlineEditing.multiline ? 'true' : 'false');
+		element.addEventListener('input', updateInlineEdit);
+		element.addEventListener('blur', onInlineBlur);
+		element.addEventListener('paste', onInlinePaste);
+		element.focus();
+	}
+
+	function updateInlineEdit() {
+		if (!inlineEditing) return;
+		var value = inlineEditing.element.innerText.replace(/\r\n?/g, '\n');
+		if (!inlineEditing.multiline) value = value.replace(/\n+/g, ' ');
+		if (inlineEditing.multiline) value = value.replace(/&(?=(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+		inlineEditing.block.settings[inlineEditing.key] = value;
+		saveStateToInput();
+	}
+
+	function onInlinePaste(event) {
+		event.preventDefault();
+		var text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+		if (!inlineEditing.multiline) text = text.replace(/[\r\n]+/g, ' ');
+		var selection = previewFrame.contentWindow.getSelection();
+		if (!selection || !selection.rangeCount) return;
+		var range = selection.getRangeAt(0);
+		range.deleteContents();
+		var node = previewFrame.contentDocument.createTextNode(text);
+		range.insertNode(node);
+		range.setStartAfter(node);
+		range.collapse(true);
+		selection.removeAllRanges();
+		selection.addRange(range);
+		updateInlineEdit();
+	}
+
+	function onInlineBlur() {
+		finishInlineEdit(false);
+	}
+
+	function finishInlineEdit(cancel) {
+		if (!inlineEditing) return;
+		var editing = inlineEditing;
+		editing.element.removeEventListener('input', updateInlineEdit);
+		editing.element.removeEventListener('blur', onInlineBlur);
+		editing.element.removeEventListener('paste', onInlinePaste);
+		if (cancel) editing.block.settings[editing.key] = editing.original;
+		inlineEditing = null;
+		editing.element.removeAttribute('contenteditable');
+		editing.element.removeAttribute('aria-multiline');
+		editing.element.setAttribute('role', 'button');
+		if (!cancel && editing.block.settings[editing.key] !== editing.original) {
+			afterStateChange();
+		} else {
+			saveStateToInput();
+			schedulePreview();
+		}
 	}
 
 	function applyPreviewMode() {
@@ -1460,6 +1912,20 @@
 		previewEl.classList.toggle('enews-builder-v2-preview-desktop', previewMode !== 'mobile');
 		if (viewDesktopButtonEl) viewDesktopButtonEl.classList.toggle('is-active', previewMode === 'desktop');
 		if (viewMobileButtonEl) viewMobileButtonEl.classList.toggle('is-active', previewMode === 'mobile');
+		sizePreviewFrame();
+	}
+
+	function sizePreviewFrame() {
+		if (!previewFrame || !previewEl) return;
+		var width = Math.max(0, previewEl.clientWidth - 20);
+		var height = Math.max(0, previewEl.clientHeight - 20);
+		if (!width || !height) return;
+		var frameWidth = previewMode === 'mobile' ? 390 : Math.max(720, width);
+		var scale = Math.min(1, width / frameWidth);
+		previewFrame.style.width = frameWidth + 'px';
+		previewFrame.style.height = (height / scale) + 'px';
+		previewFrame.style.left = (10 + (width - frameWidth * scale) / 2) + 'px';
+		previewFrame.style.transform = 'scale(' + scale + ')';
 	}
 
 	function saveCurrentPreset() {
@@ -1577,14 +2043,31 @@
 	}
 
 	function bindEvents() {
+		if (typeof ResizeObserver !== 'undefined') {
+			new ResizeObserver(sizePreviewFrame).observe(previewEl);
+		} else {
+			window.addEventListener('resize', sizePreviewFrame);
+		}
 		if (moduleSearchEl) {
 			moduleSearchEl.addEventListener('input', renderPalette);
+		}
+		if (togglePaletteEl) {
+			function setPaletteVisible(visible) {
+				appEl.classList.toggle('is-palette-collapsed', !visible);
+				togglePaletteEl.setAttribute('aria-expanded', visible ? 'true' : 'false');
+				togglePaletteEl.textContent = visible ? t('hidePalette', 'Bausteine ausblenden') : t('showPalette', 'Bausteine einblenden');
+			}
+			setPaletteVisible(!window.matchMedia('(max-width: 1200px)').matches);
+			togglePaletteEl.addEventListener('click', function () {
+				setPaletteVisible(togglePaletteEl.getAttribute('aria-expanded') !== 'true');
+			});
 		}
 		if (subjectInputEl) {
 			subjectInputEl.value = state.global.subject || subjectInputEl.value || '';
 			subjectInputEl.addEventListener('input', function () {
 				syncSubjectIntoState();
 				saveStateToInput();
+				pushHistorySnapshot();
 				schedulePreview();
 			});
 		}
@@ -1599,9 +2082,32 @@
 		if (viewDesktopButtonEl) viewDesktopButtonEl.addEventListener('click', function () { previewMode = 'desktop'; applyPreviewMode(); });
 		if (viewMobileButtonEl) viewMobileButtonEl.addEventListener('click', function () { previewMode = 'mobile'; applyPreviewMode(); });
 		if (formEl) {
-			formEl.addEventListener('submit', function () {
+			recoveryIdEl.value = recoveryId || '';
+			document.getElementById('enews-recovery-base').value = recoveryBase || '';
+			recoveryRetryEl.addEventListener('click', saveRecovery);
+			document.getElementById('enews-recovery-restore').addEventListener('click', restoreRecovery);
+			document.getElementById('enews-recovery-discard').addEventListener('click', discardRecovery);
+			document.getElementById('enews-recovery-refresh').addEventListener('click', refreshRecoveryDrafts);
+			renderRecoveryDrafts();
+			window.addEventListener('beforeunload', function (event) {
+				if (!recoverySubmitting && JSON.stringify(state) !== recoverySavedState) {
+					event.preventDefault();
+					event.returnValue = t('recoveryLeave', 'Der aktuelle Wiederherstellungsentwurf ist noch nicht gesichert.');
+				}
+			});
+			formEl.addEventListener('submit', function (event) {
+				if (recoverySubmitting) return;
+				event.preventDefault();
 				syncSubjectIntoState();
 				saveStateToInput();
+				recoverySubmitting = true;
+				saveRecovery().then(function (saved) {
+					if (!saved && !window.confirm(t('recoverySaveAnyway', 'Der Wiederherstellungsentwurf konnte nicht gesichert werden. Trotzdem versuchen, den Newsletter zu speichern?'))) {
+						recoverySubmitting = false;
+						return;
+					}
+					formEl.submit();
+				});
 			});
 		}
 		document.addEventListener('drop', function () {
@@ -1613,6 +2119,7 @@
 	renderPalette();
 	bindEvents();
 	saveStateToInput();
+	recoveryReady = true;
 	renderAll();
 	applyPreviewMode();
 	updateHistoryButtons();

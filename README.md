@@ -38,11 +38,15 @@ Bei Netzwerkinstallationen kann das Plugin netzwerkweit aktiviert werden. Das Me
 ### Newsletter erstellen und senden
 
 1. Unter **Newsletters** einen neuen Newsletter anlegen.
-2. Im **Newsletter Builder** Module, Presets, Branding und die responsive Vorschau verwenden.
-3. Die Test-Mail an eine konfigurierte Vorschau-Adresse senden.
-4. Empfaengergruppen oder Rollen auswaehlen und den Versand direkt, per Zeitplanung oder per WP-Cron starten.
+2. Im **Newsletter Builder** Bausteine links hinzufügen und in der Vorschau auswählen. Einfache Überschriften, Absätze und Schaltflächentexte lassen sich dort per Doppelklick oder Eingabetaste direkt bearbeiten. Formatierte Inhalte und Shortcodes bleiben über die Einstellungen rechts bearbeitbar. Bilder, Logos und GIFs können aus der Mediathek gewählt oder per URL angegeben werden. Vorlagen, Mail-Rahmen und die Struktur mit Spalten lassen sich bei Bedarf aufklappen.
+3. Die Test-Mail an eine konfigurierte Vorschau-Adresse senden; sie verwendet den aktuellen Editorinhalt, speichert aber den Newsletter nicht.
+4. Den Newsletter speichern, Empfängergruppen oder Rollen auswählen und die Versand-Checkliste bestätigen. Hinweise blockieren den Versand nicht; Links werden nur auf ihre Form, nicht auf Erreichbarkeit geprüft. Der Versand kann direkt, per Zeitplanung oder per WP-Cron starten. Der geprüfte Inhalt wird beim Start übernommen; Betreff und Absender werden erst beim tatsächlichen Versand aus dem Newsletter gelesen.
 
-Der Builder speichert den strukturierten Inhalt als Newsletter-Metadaten und schreibt den gerenderten HTML-Inhalt in den bestehenden Newsletter-Datensatz. Die Versionsansicht erlaubt das Pruefen und Wiederherstellen frueherer Stände.
+Änderungen werden automatisch als separate Wiederherstellungsentwürfe in der Datenbank des angemeldeten Benutzers gesichert. Diese Entwürfe können im Editor ausdrücklich wiederhergestellt oder verworfen werden und verändern den gespeicherten Newsletter nicht. Die automatische Sicherung ist auf 2 MiB pro Entwurf begrenzt; schlägt sie fehl, zeigt der Editor einen Hinweis an. Beim regulären Speichern werden zugehörige Entwürfe entfernt; andere oder zwischenzeitlich geänderte Entwürfe bleiben bestehen. Wurde der Newsletter inzwischen anderweitig verändert, wird vor dem Überschreiben eine Bestätigung verlangt. Beim Löschen des Newsletters werden seine Wiederherstellungsentwürfe ebenfalls gelöscht.
+
+Der Builder speichert den strukturierten Inhalt beim regulären Speichern als Newsletter-Metadaten und schreibt den gerenderten HTML-Inhalt in den bestehenden Newsletter-Datensatz. Die Versionsansicht erlaubt das Prüfen und Wiederherstellen früherer Stände.
+
+Das Dashboard bietet eine aufklappbare Einstiegshilfe. Beim manuellen Versand zeigen die Warteschlangenstände gesendete, unzustellbare und noch wartende Nachrichten; bei Fehlern wird angehalten. Öffnungsraten und darauf beruhende Reaktivität sind nur Schätzwerte, da blockierte Bilder und automatische Datenschutz- oder Proxy-Abrufe sie verzerren können.
 
 ### Kampagnen und Automationen
 

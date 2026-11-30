@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Blog Posts',
+	'label' => __( 'Beiträge', 'email-newsletter' ),
 	'icon' => 'BP',
 	'defaults' => array(
 		'query_mode' => 'manual',

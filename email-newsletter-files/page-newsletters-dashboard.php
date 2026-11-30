@@ -22,6 +22,28 @@
         <h2><?php _e( 'PS eNewsletter Dashboard', 'email-newsletter' ) ?></h2>
 		<p><?php _e( 'Wirf einen Blick in die Newsletter-Berichte.', 'email-newsletter' ) ?></p>
 
+        <details class="enews-setup-guide">
+            <summary><strong><?php esc_html_e( 'Erste Schritte mit PS-eNewsletter', 'email-newsletter' ); ?></strong></summary>
+            <ol>
+                <?php if ( current_user_can( 'save_newsletter_settings' ) ) : ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=newsletters-settings' ) ); ?>"><?php esc_html_e( 'Absender und Versand einrichten', 'email-newsletter' ); ?></a></li>
+                <?php endif; ?>
+                <?php if ( current_user_can( 'edit_newsletter_group' ) ) : ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=newsletters-groups' ) ); ?>"><?php esc_html_e( 'Empfängergruppen prüfen oder anlegen', 'email-newsletter' ); ?></a></li>
+                <?php endif; ?>
+                <?php if ( current_user_can( 'view_newsletter_members' ) ) : ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=newsletters-members' ) ); ?>"><?php esc_html_e( 'Abonnenten und ihre Anmeldung prüfen', 'email-newsletter' ); ?></a></li>
+                <?php endif; ?>
+                <?php if ( current_user_can( 'create_newsletter' ) && current_user_can( 'save_newsletter' ) ) : ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=newsletters-builder-v2&create=1' ) ); ?>"><?php esc_html_e( 'Newsletter erstellen und eine Test-Mail senden', 'email-newsletter' ); ?></a></li>
+                <?php endif; ?>
+                <?php if ( current_user_can( 'save_newsletter' ) ) : ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=newsletters' ) ); ?>"><?php esc_html_e( 'Newsletter vor dem Versand prüfen', 'email-newsletter' ); ?></a></li>
+                <?php endif; ?>
+            </ol>
+            <p><?php esc_html_e( 'Für ein Anmeldeformular auf Deiner Website kannst Du den Shortcode [enewsletter_subscribe] auf einer Seite einfügen.', 'email-newsletter' ); ?></p>
+        </details>
+
 		<h3><?php _e( 'Statistiken für aktuelle Abonnenten:', 'email-newsletter' ) ?></h3>
         <table class="widefat post table_slim table_centered">
             <thead>
@@ -83,6 +105,7 @@
                 </td>
             </tr>
         </table>
+        <p class="description"><?php esc_html_e( 'Öffnungen sind Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen.', 'email-newsletter' ); ?></p>
 
         <?php
         if ( $newsletters ) {

@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Header',
+	'label' => __( 'Kopfzeile', 'email-newsletter' ),
 	'icon' => 'HD',
 	'defaults' => array(
 		'logo_url' => '',

@@ -616,7 +616,7 @@ class Email_Newsletter_functions {
     /**
      * Get target groups
      **/
-    function the_targets($single_list_echo = 1, $groups = 1, $roles = 1, $membership = 1) {
+    function the_targets($single_list_echo = 1, $groups = 1, $roles = 1, $membership = 1, $selected_targets = array()) {
         global $wpdb;
         $targets = array();
         $targets_echo = array();
@@ -630,7 +630,8 @@ class Email_Newsletter_functions {
                     $count = is_array($members) || $members instanceof Countable ? count($members) : 0;
                     if($count) {
                         $targets['groups']['name'] = __( 'eNewsletter Groups', 'email-newsletter' );
-                        $targets['groups'][] = '<label><input type="checkbox" name="target[groups][]" value="'.$group['group_id'].'"> '.$group['group_name'].' ('.$count.')</input></label>';
+                        $selected = isset( $selected_targets['groups'] ) && is_array( $selected_targets['groups'] ) && in_array( (string) $group['group_id'], array_map( 'strval', $selected_targets['groups'] ), true );
+                        $targets['groups'][] = '<label><input type="checkbox" name="target[groups][]" value="'.esc_attr( $group['group_id'] ).'"' . checked( $selected, true, false ) . '> '.esc_html( $group['group_name'] ).' ('.$count.')</input></label>';
                     }
                 }
             }
@@ -647,10 +648,11 @@ class Email_Newsletter_functions {
                     foreach ($memberships as $membership) {
                         $count = $this->get_members_of_membership2($membership->id, 1);
                         $targets['m2'][] = sprintf(
-                            '<label><input type="checkbox" name="target[m2][]" value="%2$s" /> %1$s (%3$s)</label>',
-                            $membership->name,
-                            $membership->id,
-                            $count
+                            '<label><input type="checkbox" name="target[m2][]" value="%2$s" %4$s /> %1$s (%3$s)</label>',
+                            esc_html( $membership->name ),
+                            esc_attr( $membership->id ),
+                            $count,
+                            checked( isset( $selected_targets['m2'] ) && is_array( $selected_targets['m2'] ) && in_array( (string) $membership->id, array_map( 'strval', $selected_targets['m2'] ), true ), true, false )
                         );
                     }
                 }
@@ -663,7 +665,8 @@ class Email_Newsletter_functions {
                         $count = $this->get_members_of_membership($membership_level, 1);
                         if($count) {
                             $targets['membership_levels']['name'] = __( 'PS Membership Plugin Levels', 'email-newsletter' );
-                            $targets['membership_levels'][] = '<label><input type="checkbox" name="target[membership_levels][]" value="'.$membership_level['id'].'"> '.$membership_level['level_title'].' ('.$count.')</input></label>';
+                            $selected = isset( $selected_targets['membership_levels'] ) && is_array( $selected_targets['membership_levels'] ) && in_array( (string) $membership_level['id'], array_map( 'strval', $selected_targets['membership_levels'] ), true );
+                            $targets['membership_levels'][] = '<label><input type="checkbox" name="target[membership_levels][]" value="'.esc_attr( $membership_level['id'] ).'"' . checked( $selected, true, false ) . '> '.esc_html( $membership_level['level_title'] ).' ('.$count.')</input></label>';
                         }
                     }
                 }
@@ -681,7 +684,8 @@ class Email_Newsletter_functions {
             $roles = $this->get_roles();
             foreach ($roles as $role_id => $role) {
                 $targets['roles']['name'] = __( 'ClassicPress Benutzerrollen', 'email-newsletter' );
-                $targets['roles'][] = '<label><input type="checkbox" name="target[roles][]" value="'.$role_id.'"> '.$role['name'].'</input></label>';
+                $selected = isset( $selected_targets['roles'] ) && is_array( $selected_targets['roles'] ) && in_array( (string) $role_id, array_map( 'strval', $selected_targets['roles'] ), true );
+                $targets['roles'][] = '<label><input type="checkbox" name="target[roles][]" value="'.esc_attr( $role_id ).'"' . checked( $selected, true, false ) . '> '.esc_html( $role['name'] ).'</input></label>';
             }
         }
 
@@ -689,7 +693,7 @@ class Email_Newsletter_functions {
             $ids = $this->get_global_wp_user_ids();
             $count = (is_array($ids) || $ids instanceof Countable) ? count($ids) : 0;
             if($count) {
-                $targets['site_admins'][] = '<label><input type="checkbox" name="target[site_admins]" value="yes"> <strong>'.__( 'Administratoren aller Webseiten', 'email-newsletter' ).'</strong> ('.$count.')</input></label>';
+                $targets['site_admins'][] = '<label><input type="checkbox" name="target[site_admins]" value="yes"' . checked( isset( $selected_targets['site_admins'] ) && 'yes' === $selected_targets['site_admins'], true, false ) . '> <strong>'.__( 'Administratoren aller Webseiten', 'email-newsletter' ).'</strong> ('.$count.')</input></label>';
             }
         }
 
@@ -996,13 +1000,67 @@ class Email_Newsletter_functions {
     /**
      * Add information about emails to send into db
      **/
-    function add_send_email_info( $newsletter_id, $members_id, $wp_only_users_id, $status, $dont_send_duplicate = 1, $send_to_bounced = 0 ) {
+    function get_manual_send_check( $newsletter_id ) {
+        $newsletter = $this->get_newsletter_data( $newsletter_id );
+        if ( ! $newsletter ) {
+            return false;
+        }
+        $body = (string) $this->make_email_body( $newsletter_id, 0, false );
+        $warnings = array();
+        if ( '' === trim( (string) $newsletter['subject'] ) ) {
+            $warnings[] = __( 'Der Betreff ist leer.', 'email-newsletter' );
+        }
+        if ( empty( $newsletter['from_name'] ) || empty( $newsletter['from_email'] ) || ! is_email( $newsletter['from_email'] ) ) {
+            $warnings[] = __( 'Absendername oder Absenderadresse fehlen oder sind ungültig.', 'email-newsletter' );
+        }
+        $visible_body = $body;
+        if ( preg_match( '~<body\b[^>]*>(.*?)</body\s*>~is', $body, $body_match ) ) {
+            $visible_body = $body_match[1];
+        }
+        $text = trim( str_replace( "\xc2\xa0", ' ', html_entity_decode( wp_strip_all_tags( $visible_body ), ENT_QUOTES, 'UTF-8' ) ) );
+        if ( '' === $text && ! preg_match( '/<img\b/i', $visible_body ) ) {
+            $warnings[] = __( 'Der Newsletter enthält möglicherweise keinen sichtbaren Inhalt.', 'email-newsletter' );
+        }
+        if ( false === stripos( $body, '{UNSUBSCRIBE_URL}' ) && false === stripos( $body, '%7BUNSUBSCRIBE_URL%7D' ) ) {
+            $warnings[] = __( 'Ein personalisierter Abmeldelink wurde nicht erkannt. Bitte prüfe die Abmeldemöglichkeit.', 'email-newsletter' );
+        }
+        if ( preg_match_all( '~<img\b[^>]*>~i', $visible_body, $images ) ) {
+            foreach ( $images[0] as $image ) {
+                if ( ! preg_match( '~\balt\s*=\s*(["\'])(.*?)\1~is', $image, $alt ) || '' === trim( $alt[2] ) ) {
+                    $warnings[] = __( 'Ein Bild hat keinen Alternativtext. Bei rein dekorativen Bildern darf dieser leer sein.', 'email-newsletter' );
+                    break;
+                }
+            }
+        }
+        if ( preg_match_all( '~\bhref\s*=\s*(["\'])(.*?)\1~is', $body, $matches ) ) {
+            foreach ( $matches[2] as $link ) {
+                $link = trim( html_entity_decode( $link, ENT_QUOTES, 'UTF-8' ) );
+                if ( preg_match( '/(?:\{[^{}]+\}|%7b[^%]+%7d)/i', $link ) ) {
+                    continue;
+                }
+                if ( '' === $link || '#' === $link || ( ! preg_match( '~^(?:https?://|mailto:|tel:|#)~i', $link ) )
+                    || ( preg_match( '~^https?://~i', $link ) && ! filter_var( $link, FILTER_VALIDATE_URL ) )
+                    || ( preg_match( '~^mailto:([^?]*)~i', $link, $mail_match ) && ! is_email( rawurldecode( $mail_match[1] ) ) )
+                    || ( preg_match( '~^tel:~i', $link ) && ! preg_match( '~^tel:\+?[0-9() .-]{3,}$~i', $link ) ) ) {
+                    $warnings[] = __( 'Mindestens ein Link ist leer oder wirkt ungültig. Es wurde nur die Form, nicht die Erreichbarkeit geprüft.', 'email-newsletter' );
+                    break;
+                }
+            }
+        }
+        return array(
+            'warnings' => $warnings,
+            'body' => $body,
+            'digest' => wp_hash( wp_json_encode( array( $newsletter_id, $newsletter['subject'], $newsletter['from_name'], $newsletter['from_email'], $body ) ), 'nonce' ),
+        );
+    }
+
+    function add_send_email_info( $newsletter_id, $members_id, $wp_only_users_id, $status, $dont_send_duplicate = 1, $send_to_bounced = 0, $checked_email_body = null ) {
         global $wpdb;
 
         $count = 0;
         $start_time = time();
 
-        $email_body = $this->make_email_body( $newsletter_id );
+        $email_body = null === $checked_email_body ? $this->make_email_body( $newsletter_id ) : $checked_email_body;
 
         $wpdb->query( $wpdb->prepare( "INSERT INTO {$this->tb_prefix}enewsletter_send SET newsletter_id = %d, start_time = %d, end_time = 0, email_body = %s", $newsletter_id, $start_time, $email_body ) );
         $send_id = $wpdb->insert_id;
@@ -1809,7 +1867,7 @@ class Email_Newsletter_functions {
     /**
      * Make email body
      **/
-    function make_email_body( $newsletter_id, $customizer = 0 ) {
+    function make_email_body( $newsletter_id, $customizer = 0, $allow_state_override = true ) {
         $newsletter_data = $this->get_newsletter_data( $newsletter_id );
 
         if ( ! $newsletter_data || empty( $newsletter_data ) ) {
@@ -1818,9 +1876,9 @@ class Email_Newsletter_functions {
 
         if ( isset( $this->builder_v2 ) && is_object( $this->builder_v2 ) && method_exists( $this->builder_v2, 'has_saved_state' ) ) {
             $raw_builder_state = '';
-            if ( isset( $_POST['builder_state_json'] ) ) {
+            if ( $allow_state_override && isset( $_POST['builder_state_json'] ) ) {
                 $raw_builder_state = wp_unslash( $_POST['builder_state_json'] );
-            } elseif ( isset( $_REQUEST['builder_state_json'] ) ) {
+            } elseif ( $allow_state_override && isset( $_REQUEST['builder_state_json'] ) ) {
                 $raw_builder_state = wp_unslash( $_REQUEST['builder_state_json'] );
             }
 

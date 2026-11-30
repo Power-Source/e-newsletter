@@ -39,6 +39,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
     var $capabilities = array();
     var $loaded_theme_options = '';
     var $builder_v2;
+    var $send_check_error = '';
 
     var $debug;
 
@@ -186,6 +187,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
         add_action( 'wp_ajax_enews_builder_v2_search_items', array( &$this, 'builder_v2_search_items_ajax' ) );
         add_action( 'wp_ajax_enews_builder_v2_save_preset', array( &$this, 'builder_v2_save_preset_ajax' ) );
         add_action( 'wp_ajax_enews_builder_v2_delete_preset', array( &$this, 'builder_v2_delete_preset_ajax' ) );
+        add_action( 'wp_ajax_enews_builder_v2_recovery', array( &$this, 'builder_v2_recovery_ajax' ) );
 
         //ajax action for change member's group on members page
         add_action( 'wp_ajax_change_groups', array( &$this, 'change_groups_ajax' ) );
@@ -656,7 +658,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
             wp_enqueue_style( 'enewsletter-admin-modern' );
 
             // Including JS file
-            wp_register_script( 'enewsletter-script', $this->plugin_url . 'email-newsletter-files/js/admin.js' );
+            wp_register_script( 'enewsletter-script', $this->plugin_url . 'email-newsletter-files/js/admin.js', array(), $this->plugin_ver . '.' . filemtime( $this->plugin_dir . 'email-newsletter-files/js/admin.js' ) );
             wp_enqueue_script( 'enewsletter-script' );
 
             wp_register_script( 'enewsletter-admin-modern', $this->plugin_url . 'email-newsletter-files/ui/admin-modern.js', array(), $this->plugin_ver, true );
@@ -668,10 +670,10 @@ class Email_Newsletter extends Email_Newsletter_functions {
 				$fonts_css_endpoint = 'https://eimen.net/fonts/css.php';
 				wp_enqueue_media();
 
-                wp_register_style( 'enewsletter-builder-v2', $this->plugin_url . 'email-newsletter-files/css/builder-v2.css', array(), $this->plugin_ver );
+                wp_register_style( 'enewsletter-builder-v2', $this->plugin_url . 'email-newsletter-files/css/builder-v2.css', array(), $this->plugin_ver . '.' . filemtime( $this->plugin_dir . 'email-newsletter-files/css/builder-v2.css' ) );
                 wp_enqueue_style( 'enewsletter-builder-v2' );
 
-                wp_register_script( 'enewsletter-builder-v2', $this->plugin_url . 'email-newsletter-files/js/builder-v2.js', array(), $this->plugin_ver, true );
+                wp_register_script( 'enewsletter-builder-v2', $this->plugin_url . 'email-newsletter-files/js/builder-v2.js', array(), $this->plugin_ver . '.' . filemtime( $this->plugin_dir . 'email-newsletter-files/js/builder-v2.js' ), true );
                 wp_enqueue_script( 'enewsletter-builder-v2' );
                 wp_localize_script( 'enewsletter-builder-v2', 'enewsBuilderV2', array(
 					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
@@ -696,6 +698,10 @@ class Email_Newsletter extends Email_Newsletter_functions {
                     'sendPreviewNonce' => wp_create_nonce( 'enews_send_preview' ),
                     'searchNonce' => wp_create_nonce( 'enews_builder_v2_search_items' ),
 					'presetsNonce' => wp_create_nonce( 'enews_builder_v2_presets' ),
+                    'recoveryNonce' => wp_create_nonce( 'enews_builder_v2_recovery_' . $newsletter_id ),
+                    'recoveryId' => wp_generate_uuid4(),
+                    'recoveryBase' => $this->builder_v2_recovery_base( $newsletter_id, $builder_state ),
+                    'recoveryDrafts' => $newsletter_id && current_user_can( 'save_newsletter' ) ? $this->builder_v2_recovery_list( $newsletter_id ) : array(),
 					'newsletterId' => $newsletter_id,
                     'previewEmail' => isset( $this->settings['preview_email'] ) && ! empty( $this->settings['preview_email'] ) ? $this->settings['preview_email'] : $this->settings['from_email'],
                     'state' => $builder_state,
@@ -712,20 +718,50 @@ class Email_Newsletter extends Email_Newsletter_functions {
                         'duplicate' => __( 'Duplizieren', 'email-newsletter' ),
                         'moveUp' => __( 'Hoch', 'email-newsletter' ),
                         'moveDown' => __( 'Runter', 'email-newsletter' ),
-                        'remove' => __( 'Loeschen', 'email-newsletter' ),
+                        'remove' => __( 'Löschen', 'email-newsletter' ),
+                        'section' => __( 'Abschnitt', 'email-newsletter' ),
+                        'row' => __( 'Zeile', 'email-newsletter' ),
+                        'column' => __( 'Spalte', 'email-newsletter' ),
+                        'addRow' => __( '+ Zeile', 'email-newsletter' ),
+                        'deleteRow' => __( 'Zeile löschen', 'email-newsletter' ),
+                        'addSection' => __( '+ Abschnitt', 'email-newsletter' ),
+                        'deleteSection' => __( 'Abschnitt löschen', 'email-newsletter' ),
+                        'selectBlockHint' => __( 'Wähle einen Baustein in der Vorschau oder in der Struktur aus.', 'email-newsletter' ),
+                        'previewBlock' => __( 'Baustein bearbeiten', 'email-newsletter' ),
+                        'globalSettingsDescription' => __( 'Breite, Farben und Schrift für den gesamten Newsletter.', 'email-newsletter' ),
+                        'showPalette' => __( 'Bausteine einblenden', 'email-newsletter' ),
+                        'hidePalette' => __( 'Bausteine ausblenden', 'email-newsletter' ),
+                        'paletteAdd' => __( '%s hinzufügen', 'email-newsletter' ),
+                        'chooseImage' => __( 'Bild aus Mediathek wählen', 'email-newsletter' ),
+                        'mediaUnavailable' => __( 'Die Mediathek konnte nicht geöffnet werden.', 'email-newsletter' ),
+                        'mediaSelectionError' => __( 'Das Bild konnte nicht übernommen werden.', 'email-newsletter' ),
+                        'recoverySaved' => __( 'Wiederherstellungsentwurf separat gesichert.', 'email-newsletter' ),
+                        'recoverySaving' => __( 'Wiederherstellungsentwurf wird gesichert …', 'email-newsletter' ),
+                        'recoveryError' => __( 'Der Wiederherstellungsentwurf konnte nicht gesichert werden. Bitte erneut versuchen oder den Newsletter manuell speichern.', 'email-newsletter' ),
+                        'recoveryConfirm' => __( 'Diesen Entwurf wiederherstellen? Der aktuelle Inhalt im Editor wird ersetzt; der gespeicherte Newsletter bleibt unverändert.', 'email-newsletter' ),
+                        'recoveryConflict' => __( 'Der gespeicherte Newsletter wurde seit diesem Entwurf verändert. Beim späteren Speichern werden diese Änderungen überschrieben.', 'email-newsletter' ),
+                        'recoveryDiscardConfirm' => __( 'Diesen Wiederherstellungsentwurf endgültig verwerfen?', 'email-newsletter' ),
+                        'recoveryActionError' => __( 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden. Bitte lade die Seite neu.', 'email-newsletter' ),
+                        'recoveryRestored' => __( 'Entwurf wiederhergestellt. Erst „Newsletter speichern“ übernimmt ihn in den Newsletter.', 'email-newsletter' ),
+                        'recoveryLeave' => __( 'Der aktuelle Wiederherstellungsentwurf ist noch nicht gesichert.', 'email-newsletter' ),
+                        'recoveryChanged' => __( 'gespeicherter Newsletter verändert', 'email-newsletter' ),
+                        'recoverySaveAnyway' => __( 'Der Wiederherstellungsentwurf konnte nicht gesichert werden. Trotzdem versuchen, den Newsletter zu speichern?', 'email-newsletter' ),
+                        'recoveryEditedDuringRestore' => __( 'Der Editor wurde während der Wiederherstellung geändert. Bitte versuche es erneut.', 'email-newsletter' ),
+                        'inlineEdit' => __( 'Direkt bearbeiten', 'email-newsletter' ),
+                        'inlineEditHint' => __( 'Doppelklicken oder Eingabetaste zum Bearbeiten', 'email-newsletter' ),
                         'presetsTitle' => __( 'Template-Presets', 'email-newsletter' ),
                         'presetsDescription' => __( 'Starte mit einer typischen Newsletter-Struktur.', 'email-newsletter' ),
-                        'selectPreset' => __( 'Preset auswaehlen', 'email-newsletter' ),
-                        'applyPreset' => __( 'Preset anwenden', 'email-newsletter' ),
-                        'savePreset' => __( 'Als Preset speichern', 'email-newsletter' ),
-                        'deletePreset' => __( 'Preset loeschen', 'email-newsletter' ),
-                        'presetNamePrompt' => __( 'Name fuer das Preset', 'email-newsletter' ),
-                        'presetSaved' => __( 'Preset gespeichert.', 'email-newsletter' ),
-                        'presetDeleted' => __( 'Preset geloescht.', 'email-newsletter' ),
-                        'presetSaveError' => __( 'Preset konnte nicht gespeichert werden.', 'email-newsletter' ),
-                        'presetDeleteError' => __( 'Preset konnte nicht geloescht werden.', 'email-newsletter' ),
-                        'applyPresetConfirm' => __( 'Aktuelles Layout durch Preset ersetzen?', 'email-newsletter' ),
-                        'presetApplied' => __( 'Preset angewendet.', 'email-newsletter' ),
+                        'selectPreset' => __( 'Vorlage auswählen', 'email-newsletter' ),
+                        'applyPreset' => __( 'Vorlage anwenden', 'email-newsletter' ),
+                        'savePreset' => __( 'Als Vorlage speichern', 'email-newsletter' ),
+                        'deletePreset' => __( 'Vorlage löschen', 'email-newsletter' ),
+                        'presetNamePrompt' => __( 'Name für die Vorlage', 'email-newsletter' ),
+                        'presetSaved' => __( 'Vorlage gespeichert.', 'email-newsletter' ),
+                        'presetDeleted' => __( 'Vorlage gelöscht.', 'email-newsletter' ),
+                        'presetSaveError' => __( 'Vorlage konnte nicht gespeichert werden.', 'email-newsletter' ),
+                        'presetDeleteError' => __( 'Vorlage konnte nicht gelöscht werden.', 'email-newsletter' ),
+                        'applyPresetConfirm' => __( 'Aktuelles Layout durch Vorlage ersetzen?', 'email-newsletter' ),
+                        'presetApplied' => __( 'Vorlage angewendet.', 'email-newsletter' ),
                         'desktopView' => __( 'Desktop', 'email-newsletter' ),
                         'mobileView' => __( 'Mobil', 'email-newsletter' ),
                         'undo' => __( 'Rueckgaengig', 'email-newsletter' ),
@@ -742,8 +778,8 @@ class Email_Newsletter extends Email_Newsletter_functions {
                         'searchError' => __( 'Suche konnte nicht geladen werden.', 'email-newsletter' ),
                         'contentWidth' => __( 'Inhaltsbreite', 'email-newsletter' ),
                         'emailTitle' => __( 'E-Mail-Titel', 'email-newsletter' ),
-                        'fullWidth' => __( 'Fullwidth-Inhalt', 'email-newsletter' ),
-                        'backgroundColor' => __( 'Hintergrundfarbe aussen', 'email-newsletter' ),
+                        'fullWidth' => __( 'Inhalt über volle Breite', 'email-newsletter' ),
+                        'backgroundColor' => __( 'Hintergrundfarbe außen', 'email-newsletter' ),
                         'contentBackground' => __( 'Hintergrundfarbe innen', 'email-newsletter' ),
                         'textColor' => __( 'Standard-Textfarbe', 'email-newsletter' ),
                         'fontFamily' => __( 'Schriftfamilie', 'email-newsletter' ),
@@ -1082,10 +1118,43 @@ class Email_Newsletter extends Email_Newsletter_functions {
             $updated = 'false';
             $notice_message = __( 'Der Builder-Status konnte nicht gelesen werden.', 'email-newsletter' );
 
-            if ( is_array( $decoded ) ) {
-                $this->builder_v2->save_state( $newsletter_id, $decoded );
-                $updated = 'true';
-                $notice_message = __( 'Newsletter gespeichert. Der Inhalt wurde aktualisiert.', 'email-newsletter' );
+            if ( is_array( $decoded ) && $this->get_newsletter_data( $newsletter_id ) ) {
+                $base = isset( $_POST['recovery_base'] ) && is_string( $_POST['recovery_base'] ) ? wp_unslash( $_POST['recovery_base'] ) : '';
+                $current_base = $this->builder_v2_recovery_base( $newsletter_id );
+                if ( ! hash_equals( $current_base, $base ) ) {
+                    $default_return = admin_url( 'admin.php?page=newsletters' );
+                    $return = isset( $_REQUEST['return'] ) ? wp_validate_redirect( wp_unslash( $_REQUEST['return'] ), $default_return ) : $default_return;
+                    $action = add_query_arg( array( 'page' => 'newsletters-builder-v2', 'newsletter_id' => $newsletter_id, 'return' => $return ), admin_url( 'admin.php' ) );
+                    $message = '<p>' . esc_html__( 'Der gespeicherte Newsletter wurde seit dem Öffnen des Editors verändert. Dein Inhalt wurde noch nicht gespeichert.', 'email-newsletter' ) . '</p>';
+                    $message .= '<p>' . esc_html__( 'Du kannst zum Editor zurückkehren oder ausdrücklich bestätigen, dass Du die neuere Fassung überschreiben möchtest. Dein Wiederherstellungsentwurf bleibt erhalten, solange Du nicht erfolgreich speicherst.', 'email-newsletter' ) . '</p>';
+                    $message .= '<form method="post" action="' . esc_url( $action ) . '">';
+                    $message .= wp_nonce_field( 'enews_builder_v2_save_' . $newsletter_id, '_wpnonce', true, false );
+                    $message .= '<input type="hidden" name="enews_builder_v2_action" value="save">';
+                    $message .= '<input type="hidden" name="builder_state_json" value="' . esc_attr( $raw_state ) . '">';
+                    $message .= '<input type="hidden" name="recovery_base" value="' . esc_attr( $current_base ) . '">';
+                    foreach ( array( 'recovery_id', 'recovery_restored_id', 'recovery_restored_revision' ) as $field ) {
+                        $value = isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
+                        $message .= '<input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $value ) . '">';
+                    }
+                    $message .= '<p><button type="submit" class="button button-primary">' . esc_html__( 'Neuere Fassung überschreiben und speichern', 'email-newsletter' ) . '</button></p></form>';
+                    $message .= '<p><a href="' . esc_url( $action ) . '">' . esc_html__( 'Zum Editor zurückkehren', 'email-newsletter' ) . '</a></p>';
+                    wp_die( $message, __( 'Speicherkonflikt', 'email-newsletter' ), array( 'response' => 409 ) );
+                }
+                $saved = $this->builder_v2->save_state( $newsletter_id, $decoded );
+                $stored = json_decode( $this->get_newsletter_meta( $newsletter_id, $this->builder_v2->meta_key, '' ), true );
+                $newsletter = $this->get_newsletter_data( $newsletter_id );
+                if ( is_array( $stored ) && $stored == $saved['state'] && $newsletter
+                    && $newsletter['subject'] === $saved['state']['global']['subject']
+                    && $newsletter['content'] === $saved['content']
+                    && $newsletter['contact_info'] === $saved['state']['global']['contact_info'] ) {
+                    $cleaned = $this->builder_v2_recovery_cleanup_after_save( $newsletter_id, $raw_state );
+                    $updated = 'true';
+                    $notice_message = $cleaned
+                        ? __( 'Newsletter gespeichert. Der Inhalt wurde aktualisiert.', 'email-newsletter' )
+                        : __( 'Newsletter gespeichert, aber ein Wiederherstellungsentwurf konnte nicht entfernt werden. Bitte prüfe die Entwurfsliste.', 'email-newsletter' );
+                } else {
+                    $notice_message = __( 'Der Newsletter konnte nicht vollständig gespeichert werden. Der Wiederherstellungsentwurf bleibt erhalten.', 'email-newsletter' );
+                }
             }
 
             $default_return = admin_url( 'admin.php?page=newsletters' );
@@ -1151,7 +1220,10 @@ class Email_Newsletter extends Email_Newsletter_functions {
 
                     $result = $this->delete_newsletter( $_REQUEST['newsletter_id'] );
 
-                    $redirect = !isset($redirect) ? add_query_arg( array( 'page' => 'newsletters', 'updated' => 'true', 'message' => urlencode( __( 'Der Newsletter wird gelöscht!', 'email-newsletter' ) ) ), 'admin.php' ) : $redirect;
+                    $delete_message = $result
+                        ? __( 'Der Newsletter wird gelöscht!', 'email-newsletter' )
+                        : __( 'Beim Löschen konnten Wiederherstellungsentwürfe nicht vollständig entfernt werden. Bitte prüfe den Newsletter und die Datenbank.', 'email-newsletter' );
+                    $redirect = !isset($redirect) ? add_query_arg( array( 'page' => 'newsletters', 'updated' => 'true', 'message' => urlencode( $delete_message ) ), 'admin.php' ) : $redirect;
                     wp_redirect( $redirect );
                     exit();
                 break;
@@ -1448,8 +1520,29 @@ class Email_Newsletter extends Email_Newsletter_functions {
                     elseif ( isset( $_REQUEST['cron'] ) && 'remove_from_cron' == $_REQUEST['cron'] )
                         $this->remove_from_cron( $_REQUEST['newsletter_id'], $_REQUEST['send_id'] );
                     //handles main send buttons
-                    else if ( isset( $_REQUEST['action'] ) && 'send' == $_REQUEST["action"] )
-                        $this->send_newsletter( $_REQUEST['newsletter_id'] );
+                    else if ( isset( $_REQUEST['action'] ) && 'send' == $_REQUEST["action"] ) {
+                        $check = $this->get_manual_send_check( intval( $_REQUEST['newsletter_id'] ) );
+                        $digest = isset( $_POST['send_check_digest'] ) ? sanitize_text_field( wp_unslash( $_POST['send_check_digest'] ) ) : '';
+                        $has_target = isset( $_POST['all_members'] ) && '1' === $_POST['all_members'];
+                        if ( isset( $_POST['target'] ) && is_array( $_POST['target'] ) ) {
+                            foreach ( array( 'groups', 'roles', 'm2', 'membership_levels' ) as $target_type ) {
+                                if ( ! empty( $_POST['target'][ $target_type ] ) && is_array( $_POST['target'][ $target_type ] ) ) {
+                                    $has_target = true;
+                                }
+                            }
+                            if ( isset( $_POST['target']['site_admins'] ) && 'yes' === $_POST['target']['site_admins'] ) {
+                                $has_target = true;
+                            }
+                        }
+                        if ( ! $has_target ) {
+                            $this->send_check_error = __( 'Bitte wähle mindestens eine Empfängergruppe oder Rolle aus.', 'email-newsletter' );
+                        } elseif ( isset( $_REQUEST['builder_state_json'] ) || ! $check || ! isset( $_POST['send_check_confirmed'] ) || '1' !== $_POST['send_check_confirmed']
+                            || ! hash_equals( $check['digest'], $digest ) ) {
+                            $this->send_check_error = __( 'Der Versand wurde nicht gestartet. Bitte prüfe die aktuelle Checkliste und bestätige sie erneut.', 'email-newsletter' );
+                        } else {
+                            $this->send_newsletter( $_REQUEST['newsletter_id'], $check['body'] );
+                        }
+                    }
                 break;
 
                 case "save_campaign":
@@ -2395,12 +2488,27 @@ class Email_Newsletter extends Email_Newsletter_functions {
 
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->tb_prefix}enewsletter_newsletters WHERE newsletter_id = %d", $newsletter_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->tb_prefix}enewsletter_meta WHERE email_id = %d", $newsletter_id ) );
+        $recovery_prefix = '_enews_builder_recovery_' . get_current_blog_id() . '_' . intval( $newsletter_id ) . '_';
+        $recovery_keys = $wpdb->get_results( $wpdb->prepare(
+            "SELECT user_id, meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s",
+            $wpdb->esc_like( $recovery_prefix ) . '%'
+        ), ARRAY_A );
+        $recovery_cleanup_ok = is_array( $recovery_keys );
+        foreach ( (array) $recovery_keys as $recovery_key ) {
+            $user_id = intval( $recovery_key['user_id'] );
+            if ( ! delete_user_meta( $user_id, $recovery_key['meta_key'] ) && metadata_exists( 'user', $user_id, $recovery_key['meta_key'] ) ) {
+                $recovery_cleanup_ok = false;
+            }
+        }
         $wpdb->query( $wpdb->prepare( "DELETE A FROM {$this->tb_prefix}enewsletter_send_members A INNER JOIN wp_enewsletter_send B ON A.send_id = B.send_id WHERE B.newsletter_id = %d", $newsletter_id ) );
         //$wpdb->query( $wpdb->prepare( "DELETE FROM {$this->tb_prefix}enewsletter_send WHERE newsletter_id = %d", $newsletter_id ) );
 
         $this->delete_newsletter_meta($newsletter_id);
 
-        return true;
+        if ( ! $recovery_cleanup_ok ) {
+            $this->write_log( 'delete_newsletter: recovery draft cleanup failed for newsletter_id=' . intval( $newsletter_id ) );
+        }
+        return $recovery_cleanup_ok;
     }
 
     /**
@@ -2582,7 +2690,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
     /**
      * Write inforamtion of Send newsletter to DB
      **/
-    function send_newsletter( $newsletter_id ) {
+    function send_newsletter( $newsletter_id, $checked_email_body = null ) {
         global $wpdb;
         $action_nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
 
@@ -2670,9 +2778,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
             . ' send_to_bounced=' . (string) $send_to_bounced
         );
 
-        $this->persist_builder_v2_state_override( $newsletter_id );
-
-        $result = $this->add_send_email_info( $newsletter_id, $members_id, $wp_only_users_id, $status, $dont_send_duplicate, $send_to_bounced );
+        $result = $this->add_send_email_info( $newsletter_id, $members_id, $wp_only_users_id, $status, $dont_send_duplicate, $send_to_bounced, $checked_email_body );
         if ( !$result['count'] )
             wp_redirect( add_query_arg( array( 'page' => $_REQUEST['page'], 'newsletter_action' => 'send_newsletter', 'newsletter_id' => $newsletter_id, 'updated' => 'true', 'message' => urlencode( __( 'Alle Abonnenten haben es bereits erhalten oder es ist kein Benutzer abonniert!', 'email-newsletter' ) ), '_wpnonce' => $action_nonce ), 'admin.php' ) );
         else
@@ -2828,8 +2934,21 @@ class Email_Newsletter extends Email_Newsletter_functions {
             }
         }
 
-        if( isset($_REQUEST['action']) && $_REQUEST['action'] == 'send_email_to_member' && defined('DOING_AJAX') )
+        if( isset($_REQUEST['action']) && $_REQUEST['action'] == 'send_email_to_member' && defined('DOING_AJAX') ) {
+            if ( isset( $_POST['response_format'] ) && 'json' === $_POST['response_format'] ) {
+                if ( 'ok' !== $message && 'end' !== $message ) {
+                    wp_send_json_error( array( 'message' => $message ) );
+                }
+                wp_send_json_success( array(
+                    'done' => 'end' === $message,
+                    'sent' => intval( $this->get_count_send_members( $send_id, 'sent' ) ),
+                    'bounced' => intval( $this->get_count_send_members( $send_id, 'bounced' ) ),
+                    'waiting' => intval( $this->get_count_send_members( $send_id, 'waiting_send' ) ),
+                    'cron' => intval( $this->get_count_send_members( $send_id, 'by_cron' ) ),
+                ) );
+            }
             die($message);
+        }
         else
             return $message;
     }
@@ -3221,8 +3340,7 @@ class Email_Newsletter extends Email_Newsletter_functions {
                 die( __( 'Ungueltiger Builder-Status.', 'email-newsletter' ) );
             }
             $live_state = $this->builder_v2->sanitize_state( $decoded_builder_state, intval( $newsletter_id ) );
-            $this->builder_v2->save_state( intval( $newsletter_id ), $live_state, array( 'capture_version' => false ) );
-            $content = $this->builder_v2->render_state_to_preview( $live_state );
+            $content = $this->builder_v2->render_full_email_document( $live_state, 'preview', intval( $newsletter_id ) );
         } else {
             $content = $this->make_email_body($newsletter_id);
         }
@@ -3564,6 +3682,47 @@ class Email_Newsletter extends Email_Newsletter_functions {
             ) DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;" );
         }
 
+        $legacy_campaign_schema = ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'campaign_id'" )
+            && $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'id'" );
+
+        if ( $legacy_campaign_schema ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` CHANGE `id` `campaign_id` bigint unsigned NOT NULL AUTO_INCREMENT" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'entity_type'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `entity_type` varchar(20) NOT NULL DEFAULT 'campaign' AFTER `campaign_id`" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'newsletter_id'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `newsletter_id` int(11) NOT NULL DEFAULT '0'" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'settings'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `settings` longtext" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'targets'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `targets` longtext" );
+        }
+
+        $created_at_column = $wpdb->get_row( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'created_at'", ARRAY_A );
+        if ( ! $created_at_column ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `created_at` int(11) NOT NULL DEFAULT '0'" );
+        } elseif ( false === strpos( strtolower( $created_at_column['Type'] ), 'int' ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `created_at_unix` int(11) NOT NULL DEFAULT '0' AFTER `created_at`" );
+            $wpdb->query( "UPDATE `{$campaigns_table}` SET `created_at_unix` = UNIX_TIMESTAMP(`created_at`)" );
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` DROP `created_at`" );
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` CHANGE `created_at_unix` `created_at` int(11) NOT NULL DEFAULT '0'" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'updated_at'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `updated_at` int(11) NOT NULL DEFAULT '0'" );
+        }
+
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'created_by'" ) ) {
+            $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `created_by` int(11) DEFAULT '0'" );
+        }
+
         if ( $wpdb->get_var( "SHOW TABLES LIKE '{$runs_table}'" ) != $runs_table ) {
             $wpdb->query( "CREATE TABLE `{$runs_table}` (
                 `run_id` int(11) NOT NULL auto_increment,
@@ -3638,6 +3797,17 @@ class Email_Newsletter extends Email_Newsletter_functions {
 
         if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'next_run'" ) ) {
             $wpdb->query( "ALTER TABLE `{$campaigns_table}` ADD `next_run` int(11) DEFAULT '0'" );
+        }
+
+        if ( $legacy_campaign_schema ) {
+            if ( $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'name'" ) ) {
+                $wpdb->query( "UPDATE `{$campaigns_table}` SET `title` = `name` WHERE `title` = ''" );
+            }
+            if ( $wpdb->get_var( "SHOW COLUMNS FROM `{$campaigns_table}` LIKE 'group_id'" ) ) {
+                $wpdb->query( "UPDATE `{$campaigns_table}` SET `targets` = CONCAT('{\"group_ids\":[', `group_id`, ']}') WHERE (`targets` IS NULL OR `targets` = '') AND `group_id` > 0" );
+            }
+            $wpdb->query( "UPDATE `{$campaigns_table}` SET `updated_at` = `created_at` WHERE `updated_at` = 0" );
+            $wpdb->query( "UPDATE `{$campaigns_table}` SET `status` = 'draft'" );
         }
 
         if ( ! $wpdb->get_var( "SHOW COLUMNS FROM `{$clicks_table}` LIKE 'member_id'" ) ) {
@@ -4649,6 +4819,160 @@ class Email_Newsletter extends Email_Newsletter_functions {
 
     function builder_v2_delete_preset_ajax() {
         $this->builder_v2->ajax_delete_user_preset();
+    }
+
+    function builder_v2_recovery_base( $newsletter_id, $state = null ) {
+        $newsletter = $newsletter_id ? $this->get_newsletter_data( $newsletter_id ) : false;
+        if ( ! $newsletter ) {
+            return '';
+        }
+        if ( null === $state ) {
+            $state = $this->builder_v2->get_state( $newsletter_id );
+        }
+        return hash( 'sha256', wp_json_encode( array( $state, $newsletter['subject'], $newsletter['content'], $newsletter['contact_info'] ) ) );
+    }
+
+    function builder_v2_recovery_key( $newsletter_id, $draft_id ) {
+        if ( ! preg_match( '/^[a-f0-9-]{36}$/D', $draft_id ) ) {
+            return '';
+        }
+        return '_enews_builder_recovery_' . get_current_blog_id() . '_' . intval( $newsletter_id ) . '_' . $draft_id;
+    }
+
+    function builder_v2_recovery_revision( $draft ) {
+        return hash( 'sha256', wp_json_encode( $draft ) );
+    }
+
+    function builder_v2_recovery_list( $newsletter_id ) {
+        $prefix = '_enews_builder_recovery_' . get_current_blog_id() . '_' . intval( $newsletter_id ) . '_';
+        $base = $this->builder_v2_recovery_base( $newsletter_id );
+        $drafts = array();
+        foreach ( get_user_meta( get_current_user_id() ) as $key => $values ) {
+            if ( 0 !== strpos( $key, $prefix ) ) {
+                continue;
+            }
+            $id = substr( $key, strlen( $prefix ) );
+            $draft = isset( $values[0] ) ? maybe_unserialize( $values[0] ) : false;
+            if ( ! $this->builder_v2_recovery_key( $newsletter_id, $id ) || ! is_array( $draft )
+                || ! isset( $draft['state'], $draft['base'], $draft['updated'] ) ) {
+                continue;
+            }
+            $drafts[] = array(
+                'id' => $id,
+                'revision' => $this->builder_v2_recovery_revision( $draft ),
+                'updated' => floatval( $draft['updated'] ),
+                'conflict' => ! hash_equals( $base, $draft['base'] ),
+            );
+        }
+        usort( $drafts, function( $a, $b ) {
+            return $a['updated'] === $b['updated'] ? 0 : ( $a['updated'] > $b['updated'] ? -1 : 1 );
+        } );
+        return $drafts;
+    }
+
+    function builder_v2_recovery_ajax() {
+        if ( ! current_user_can( 'save_newsletter' ) ) {
+            wp_send_json_error( array( 'message' => __( 'Dazu hast Du keine Berechtigung.', 'email-newsletter' ) ), 403 );
+        }
+        $newsletter_id = isset( $_POST['newsletter_id'] ) ? intval( $_POST['newsletter_id'] ) : 0;
+        check_ajax_referer( 'enews_builder_v2_recovery_' . $newsletter_id, 'nonce' );
+        if ( ! $newsletter_id || ! $this->get_newsletter_data( $newsletter_id ) ) {
+            wp_send_json_error( array( 'message' => __( 'Newsletter nicht gefunden.', 'email-newsletter' ) ), 404 );
+        }
+        $operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
+        if ( 'list' === $operation ) {
+            wp_send_json_success( array( 'drafts' => $this->builder_v2_recovery_list( $newsletter_id ) ) );
+        }
+        $id = isset( $_POST['draft_id'] ) ? sanitize_text_field( wp_unslash( $_POST['draft_id'] ) ) : '';
+        $key = $this->builder_v2_recovery_key( $newsletter_id, $id );
+        if ( ! $key ) {
+            wp_send_json_error( array( 'message' => __( 'Ungültiger Wiederherstellungsentwurf.', 'email-newsletter' ) ), 400 );
+        }
+        $user_id = get_current_user_id();
+        if ( 'save' === $operation ) {
+            $raw = isset( $_POST['state'] ) && is_string( $_POST['state'] ) ? wp_unslash( $_POST['state'] ) : '';
+            $base = isset( $_POST['base'] ) ? sanitize_text_field( wp_unslash( $_POST['base'] ) ) : '';
+            $sequence = isset( $_POST['sequence'] ) ? intval( $_POST['sequence'] ) : 0;
+            $state = json_decode( $raw, true );
+            if ( strlen( $raw ) > 2 * MB_IN_BYTES || ! is_array( $state ) || ! isset( $state['global'], $state['sections'] )
+                || ! is_array( $state['global'] ) || ! is_array( $state['sections'] ) || ! preg_match( '/^[a-f0-9]{64}$/D', $base ) || $sequence < 1 ) {
+                wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf ist ungültig oder zu groß.', 'email-newsletter' ) ), 400 );
+            }
+            global $wpdb;
+            $lock = 'enews_recovery_' . substr( hash( 'sha256', $user_id . ':' . $key ), 0, 40 );
+            if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $lock ) ) ) {
+                wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf ist gerade gesperrt. Bitte versuche es erneut.', 'email-newsletter' ) ), 409 );
+            }
+            $stale = false;
+            $saved = false;
+            try {
+                $previous = get_user_meta( $user_id, $key, true );
+                $stale = is_array( $previous ) && isset( $previous['sequence'] ) && intval( $previous['sequence'] ) >= $sequence;
+                if ( ! $stale ) {
+                    $draft = array( 'state' => $raw, 'base' => $base, 'updated' => microtime( true ), 'sequence' => $sequence );
+                    $result = is_array( $previous )
+                        ? update_user_meta( $user_id, $key, wp_slash( $draft ), $previous )
+                        : add_user_meta( $user_id, $key, wp_slash( $draft ), true );
+                    $saved = false !== $result || get_user_meta( $user_id, $key, true ) === $draft;
+                }
+            } finally {
+                $released = $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+            }
+            if ( '1' !== (string) $released ) {
+                $this->write_log( 'builder_v2_recovery: could not release draft lock' );
+                wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf konnte nicht zuverlässig gesichert werden.', 'email-newsletter' ) ), 500 );
+            }
+            if ( $stale ) {
+                wp_send_json_error( array( 'message' => __( 'Ein neuerer Wiederherstellungsentwurf ist bereits vorhanden.', 'email-newsletter' ) ), 409 );
+            }
+            if ( ! $saved ) {
+                wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf konnte nicht gespeichert werden.', 'email-newsletter' ) ), 500 );
+            }
+            wp_send_json_success();
+        }
+        $draft = get_user_meta( $user_id, $key, true );
+        $revision = isset( $_POST['revision'] ) ? sanitize_text_field( wp_unslash( $_POST['revision'] ) ) : '';
+        if ( ! is_array( $draft ) || ! isset( $draft['state'], $draft['base'] )
+            || ! hash_equals( $this->builder_v2_recovery_revision( $draft ), $revision ) ) {
+            wp_send_json_error( array( 'message' => __( 'Der Entwurf wurde inzwischen geändert oder entfernt. Bitte lade die Seite neu.', 'email-newsletter' ) ), 409 );
+        }
+        if ( 'restore' === $operation ) {
+            $state = json_decode( $draft['state'], true );
+            if ( ! is_array( $state ) ) {
+                wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf ist ungültig.', 'email-newsletter' ) ), 400 );
+            }
+            wp_send_json_success( array(
+                'state' => $state,
+                'conflict' => ! hash_equals( $this->builder_v2_recovery_base( $newsletter_id ), $draft['base'] ),
+                'newId' => wp_generate_uuid4(),
+            ) );
+        }
+        if ( 'discard' === $operation && delete_user_meta( $user_id, $key, wp_slash( $draft ) ) ) {
+            wp_send_json_success();
+        }
+        wp_send_json_error( array( 'message' => __( 'Der Wiederherstellungsentwurf konnte nicht verarbeitet werden.', 'email-newsletter' ) ), 400 );
+    }
+
+    function builder_v2_recovery_cleanup_after_save( $newsletter_id, $raw_state ) {
+        $user_id = get_current_user_id();
+        $cleaned = true;
+        $id = isset( $_POST['recovery_id'] ) ? sanitize_text_field( wp_unslash( $_POST['recovery_id'] ) ) : '';
+        $key = $this->builder_v2_recovery_key( $newsletter_id, $id );
+        $draft = $key ? get_user_meta( $user_id, $key, true ) : false;
+        if ( is_array( $draft ) && isset( $draft['state'] ) && $draft['state'] === $raw_state ) {
+            $cleaned = delete_user_meta( $user_id, $key, wp_slash( $draft ) ) && $cleaned;
+        }
+        $id = isset( $_POST['recovery_restored_id'] ) ? sanitize_text_field( wp_unslash( $_POST['recovery_restored_id'] ) ) : '';
+        $revision = isset( $_POST['recovery_restored_revision'] ) ? sanitize_text_field( wp_unslash( $_POST['recovery_restored_revision'] ) ) : '';
+        $key = $this->builder_v2_recovery_key( $newsletter_id, $id );
+        $draft = $key ? get_user_meta( $user_id, $key, true ) : false;
+        if ( is_array( $draft ) && hash_equals( $this->builder_v2_recovery_revision( $draft ), $revision ) ) {
+            $cleaned = delete_user_meta( $user_id, $key, wp_slash( $draft ) ) && $cleaned;
+        }
+        if ( ! $cleaned ) {
+            $this->write_log( 'builder_v2_recovery: draft cleanup failed for newsletter_id=' . intval( $newsletter_id ) );
+        }
+        return $cleaned;
     }
 
     function get_default_builder_template_slug() {

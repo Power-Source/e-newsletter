@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PS-eNewsletter 1.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/e-newsletter\n"
-"POT-Creation-Date: 2026-10-08 13:05:06+00:00\n"
-"PO-Revision-Date: 2026-10-08 00:00+00:00\n"
+"POT-Creation-Date: 2026-10-08 13:05+0000\n"
+"PO-Revision-Date: 2026-10-08 00:00+0000\n"
 "Last-Translator: PSOURCE\n"
 "Language-Team: English (United States)\n"
 "Language: en_US\n"
@@ -15,6 +15,222 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: gettext-parser\n"
 "X-Domain: email-newsletter\n"
+
+msgid "Wiederherstellungsentwurf separat gesichert."
+msgstr "Recovery draft saved separately."
+
+msgid "Wiederherstellungsentwurf wird gesichert …"
+msgstr "Saving recovery draft…"
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gesichert werden. Bitte erneut versuchen oder den Newsletter manuell speichern."
+msgstr "The recovery draft could not be saved. Try again or save the newsletter manually."
+
+msgid "Diesen Entwurf wiederherstellen? Der aktuelle Inhalt im Editor wird ersetzt; der gespeicherte Newsletter bleibt unverändert."
+msgstr "Restore this draft? The current editor content will be replaced; the saved newsletter will remain unchanged."
+
+msgid "Der gespeicherte Newsletter wurde seit diesem Entwurf verändert. Beim späteren Speichern werden diese Änderungen überschrieben."
+msgstr "The saved newsletter has changed since this draft. Saving later will overwrite those changes."
+
+msgid "Diesen Wiederherstellungsentwurf endgültig verwerfen?"
+msgstr "Permanently discard this recovery draft?"
+
+msgid "Der Wiederherstellungsentwurf konnte nicht verarbeitet werden. Bitte lade die Seite neu."
+msgstr "The recovery draft could not be processed. Reload the page."
+
+msgid "Entwurf wiederhergestellt. Erst „Newsletter speichern“ übernimmt ihn in den Newsletter."
+msgstr "Draft restored. Choose “Save newsletter” to apply it to the newsletter."
+
+msgid "Der aktuelle Wiederherstellungsentwurf ist noch nicht gesichert."
+msgstr "The current recovery draft has not yet been saved."
+
+msgid "gespeicherter Newsletter verändert"
+msgstr "saved newsletter changed"
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gesichert werden. Trotzdem versuchen, den Newsletter zu speichern?"
+msgstr "The recovery draft could not be saved. Try saving the newsletter anyway?"
+
+msgid "Der Editor wurde während der Wiederherstellung geändert. Bitte versuche es erneut."
+msgstr "The editor changed during recovery. Please try again."
+
+msgid "Direkt bearbeiten"
+msgstr "Edit directly"
+
+msgid "Doppelklicken oder Eingabetaste zum Bearbeiten"
+msgstr "Double-click or press Enter to edit"
+
+msgid "Der gespeicherte Newsletter wurde seit dem Öffnen des Editors verändert. Dein Inhalt wurde noch nicht gespeichert."
+msgstr "The saved newsletter has changed since you opened the editor. Your content has not been saved."
+
+msgid "Du kannst zum Editor zurückkehren oder ausdrücklich bestätigen, dass Du die neuere Fassung überschreiben möchtest. Dein Wiederherstellungsentwurf bleibt erhalten, solange Du nicht erfolgreich speicherst."
+msgstr "You can return to the editor or explicitly confirm that you want to overwrite the newer version. Your recovery draft remains available until you save successfully."
+
+msgid "Neuere Fassung überschreiben und speichern"
+msgstr "Overwrite the newer version and save"
+
+msgid "Zum Editor zurückkehren"
+msgstr "Return to the editor"
+
+msgid "Speicherkonflikt"
+msgstr "Save conflict"
+
+msgid "Newsletter gespeichert, aber ein Wiederherstellungsentwurf konnte nicht entfernt werden. Bitte prüfe die Entwurfsliste."
+msgstr "The newsletter was saved, but a recovery draft could not be removed. Please check the draft list."
+
+msgid "Beim Löschen konnten Wiederherstellungsentwürfe nicht vollständig entfernt werden. Bitte prüfe den Newsletter und die Datenbank."
+msgstr "Recovery drafts could not all be removed during deletion. Please check the newsletter and the database."
+
+msgid "Der Newsletter konnte nicht vollständig gespeichert werden. Der Wiederherstellungsentwurf bleibt erhalten."
+msgstr "The newsletter could not be saved completely. The recovery draft has been retained."
+
+msgid "Bitte wähle mindestens eine Empfängergruppe oder Rolle aus."
+msgstr "Select at least one recipient group or role."
+
+msgid "Der Versand wurde nicht gestartet. Bitte prüfe die aktuelle Checkliste und bestätige sie erneut."
+msgstr "Delivery was not started. Review the current checklist and confirm it again."
+
+msgid "Ungültiger Wiederherstellungsentwurf."
+msgstr "Invalid recovery draft."
+
+msgid "Der Wiederherstellungsentwurf ist ungültig oder zu groß."
+msgstr "The recovery draft is invalid or too large."
+
+msgid "Der Wiederherstellungsentwurf ist gerade gesperrt. Bitte versuche es erneut."
+msgstr "The recovery draft is locked. Please try again."
+
+msgid "Der Wiederherstellungsentwurf konnte nicht zuverlässig gesichert werden."
+msgstr "The recovery draft could not be saved reliably."
+
+msgid "Ein neuerer Wiederherstellungsentwurf ist bereits vorhanden."
+msgstr "A newer recovery draft already exists."
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gespeichert werden."
+msgstr "The recovery draft could not be saved."
+
+msgid "Der Entwurf wurde inzwischen geändert oder entfernt. Bitte lade die Seite neu."
+msgstr "The draft has since been changed or removed. Reload the page."
+
+msgid "Der Wiederherstellungsentwurf ist ungültig."
+msgstr "The recovery draft is invalid."
+
+msgid "Der Wiederherstellungsentwurf konnte nicht verarbeitet werden."
+msgstr "The recovery draft could not be processed."
+
+msgid "Der Betreff ist leer."
+msgstr "The subject is empty."
+
+msgid "Absendername oder Absenderadresse fehlen oder sind ungültig."
+msgstr "The sender name or email address is missing or invalid."
+
+msgid "Der Newsletter enthält möglicherweise keinen sichtbaren Inhalt."
+msgstr "The newsletter may not have any visible content."
+
+msgid "Ein personalisierter Abmeldelink wurde nicht erkannt. Bitte prüfe die Abmeldemöglichkeit."
+msgstr "No personalized unsubscribe link was detected. Check the unsubscribe option."
+
+msgid "Ein Bild hat keinen Alternativtext. Bei rein dekorativen Bildern darf dieser leer sein."
+msgstr "An image has no alternative text. It may be empty for purely decorative images."
+
+msgid "Mindestens ein Link ist leer oder wirkt ungültig. Es wurde nur die Form, nicht die Erreichbarkeit geprüft."
+msgstr "At least one link is empty or appears invalid. Only its format, not its availability, was checked."
+
+msgid "Änderungen werden separat als Wiederherstellungsentwurf gesichert."
+msgstr "Changes are saved separately as a recovery draft."
+
+msgid "Erneut sichern"
+msgstr "Retry saving"
+
+msgid "Vorhandene Wiederherstellungsentwürfe:"
+msgstr "Available recovery drafts:"
+
+msgid "Verwerfen"
+msgstr "Discard"
+
+msgid "Entwürfe aktualisieren"
+msgstr "Refresh drafts"
+
+msgid "Wähle einen Baustein in der Vorschau aus. Einfache Texte kannst Du per Doppelklick oder Eingabetaste direkt bearbeiten; formatierte Inhalte bleiben in den Einstellungen bearbeitbar. Leere Bausteine findest Du in der Struktur."
+msgstr "Select a block in the preview. Double-click or press Enter to edit plain text directly; formatted content remains editable in the settings. Empty blocks are available in the structure."
+
+msgid "Checkliste vor dem Versand"
+msgstr "Pre-send checklist"
+
+msgid "Geprüft wird der gespeicherte Newsletter. Bitte prüfe auch Empfänger, Vorschau, Test-Mail und Versandzeitpunkt."
+msgstr "The saved newsletter is checked. Also review the recipients, preview, test email, and delivery time."
+
+msgid "Der Inhalt wird beim Start übernommen; Betreff und Absender werden beim tatsächlichen Versand aus dem Newsletter gelesen."
+msgstr "The content is captured when delivery starts; the subject and sender are read from the newsletter when each email is sent."
+
+msgid "Absender:"
+msgstr "Sender:"
+
+msgid "Bei den automatischen Prüfungen wurden keine Hinweise gefunden. Links wurden nicht auf Erreichbarkeit geprüft."
+msgstr "The automatic checks found no warnings. Links were not checked for availability."
+
+msgid "Ich habe die Checkliste und gegebenenfalls die Hinweise geprüft und möchte den Versand starten."
+msgstr "I have reviewed the checklist and any warnings and want to start delivery."
+
+msgid "Bild aus Mediathek wählen"
+msgstr "Choose image from media library"
+
+msgid "Die Mediathek konnte nicht geöffnet werden."
+msgstr "The media library could not be opened."
+
+msgid "Das Bild konnte nicht übernommen werden."
+msgstr "The image could not be selected."
+
+msgid "Erste Schritte mit PS-eNewsletter"
+msgstr "Getting started with PS-eNewsletter"
+
+msgid "Absender und Versand einrichten"
+msgstr "Set up sender and delivery"
+
+msgid "Empfängergruppen prüfen oder anlegen"
+msgstr "Review or create recipient groups"
+
+msgid "Abonnenten und ihre Anmeldung prüfen"
+msgstr "Review subscribers and their subscriptions"
+
+msgid "Für ein Anmeldeformular auf Deiner Website kannst Du den Shortcode [enewsletter_subscribe] auf einer Seite einfügen."
+msgstr "To add a subscription form to your website, insert the [enewsletter_subscribe] shortcode on a page."
+
+msgid "Newsletter erstellen und eine Test-Mail senden"
+msgstr "Create a newsletter and send a test email"
+
+msgid "Newsletter vor dem Versand prüfen"
+msgstr "Review the newsletter before sending"
+
+msgid "Öffnungen sind Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen."
+msgstr "Opens are estimates: blocked images can prevent opens from being recorded, while automatic privacy and proxy requests can inflate them."
+
+msgid "Öffnungsraten sind nur Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen. Auch die Reaktivität (Klicks im Verhältnis zu Öffnungen) kann dadurch verzerrt sein."
+msgstr "Open rates are estimates: blocked images can prevent opens from being recorded, while automatic privacy and proxy requests can inflate them. Reactivity (clicks relative to opens) can also be distorted."
+
+msgid "Unzustellbar:"
+msgstr "Undeliverable:"
+
+msgid "Gesendet:"
+msgstr "Sent:"
+
+msgid "Manuell wartend:"
+msgstr "Waiting for manual delivery:"
+
+msgid "Für CRON vorgemerkt:"
+msgstr "Queued for CRON:"
+
+msgid "Versand angehalten"
+msgstr "Sending stopped"
+
+msgid "Der letzte Versandstatus kann unklar sein. Bitte prüfe die Versandliste und die Einstellungen, bevor Du fortsetzt."
+msgstr "The last delivery status may be uncertain. Check the send list and settings before continuing."
+
+msgid "Der Versand konnte nicht fortgesetzt werden."
+msgstr "Sending could not continue."
+
+msgid "Manuelle Warteschlange abgeschlossen"
+msgstr "Manual queue completed"
+
+msgid "Die Verbindung zum Server ist fehlgeschlagen."
+msgstr "The connection to the server failed."
 
 #: e-newsletter.php:72
 msgid "Es gab ein Problem beim Bestimmen des Plugin-Pfads oder der URL"
@@ -3731,3 +3947,136 @@ msgstr "PSOURCE"
 #. Author URI of the plugin/theme
 msgid "https://psource.eimen.net/"
 msgstr "https://psource.eimen.net/"
+
+#: email-newsletter-files/page-newsletters-builder-v2.php
+msgid "Du bearbeitest Newsletter #%1$d: %2$s"
+msgstr "Editing newsletter #%1$d: %2$s"
+
+msgid "Bausteine ausblenden"
+msgstr "Hide blocks"
+
+msgid "Bausteine einblenden"
+msgstr "Show blocks"
+
+msgid "Bausteine"
+msgstr "Blocks"
+
+msgid "Klicken zum Hinzufügen oder in die geöffnete Struktur ziehen."
+msgstr "Click to add or drag into the expanded structure."
+
+msgid "Vorlagen"
+msgstr "Templates"
+
+msgid "Eine Vorlage ersetzt die aktuelle Struktur."
+msgstr "A template replaces the current structure."
+
+msgid "Als Vorlage speichern"
+msgstr "Save as template"
+
+msgid "Vorlage löschen"
+msgstr "Delete template"
+
+msgid "Bausteine durchsuchen"
+msgstr "Search blocks"
+
+msgid "Bausteine suchen ..."
+msgstr "Search blocks ..."
+
+msgid "Wähle einen Baustein in der Vorschau aus, um ihn zu bearbeiten. Leere Bausteine findest Du in der Struktur."
+msgstr "Select a block in the preview to edit it. Empty blocks are available in the structure."
+
+msgid "Struktur und Spalten bearbeiten"
+msgstr "Edit structure and columns"
+
+msgid "Hier kannst Du Abschnitte und Spalten anordnen und Bausteine per Drag-and-drop verschieben."
+msgstr "Arrange sections and columns and drag blocks to move them."
+
+msgid "Wähle einen Baustein in der Vorschau oder in der Struktur aus."
+msgstr "Select a block in the preview or structure."
+
+msgid "Abschnitt"
+msgstr "Section"
+
+msgid "Zeile"
+msgstr "Row"
+
+msgid "Spalte"
+msgstr "Column"
+
+msgid "+ Zeile"
+msgstr "+ Row"
+
+msgid "Zeile löschen"
+msgstr "Delete row"
+
+msgid "+ Abschnitt"
+msgstr "+ Section"
+
+msgid "Abschnitt löschen"
+msgstr "Delete section"
+
+msgid "Baustein bearbeiten"
+msgstr "Edit block"
+
+msgid "Breite, Farben und Schrift für den gesamten Newsletter."
+msgstr "Width, colors, and font for the entire newsletter."
+
+msgid "Vorlage auswählen"
+msgstr "Select template"
+
+msgid "Vorlage anwenden"
+msgstr "Apply template"
+
+msgid "Name für die Vorlage"
+msgstr "Template name"
+
+msgid "Vorlage gespeichert."
+msgstr "Template saved."
+
+msgid "Vorlage gelöscht."
+msgstr "Template deleted."
+
+msgid "Vorlage konnte nicht gespeichert werden."
+msgstr "Could not save the template."
+
+msgid "Vorlage konnte nicht gelöscht werden."
+msgstr "Could not delete the template."
+
+msgid "Aktuelles Layout durch Vorlage ersetzen?"
+msgstr "Replace the current layout with the template?"
+
+msgid "Vorlage angewendet."
+msgstr "Template applied."
+
+msgid "Inhalt über volle Breite"
+msgstr "Full-width content"
+
+msgid "Hintergrundfarbe außen"
+msgstr "Outer background color"
+
+msgid "Kopfzeile"
+msgstr "Header"
+
+msgid "Fußzeile"
+msgstr "Footer"
+
+msgid "Aufmacher"
+msgstr "Hero"
+
+msgid "Vorschautext"
+msgstr "Preheader"
+
+msgid "Trennlinie"
+msgstr "Divider"
+
+msgid "Aktionsbereich"
+msgstr "Call to action"
+
+msgid "GIF"
+msgstr "GIF"
+
+msgid "HTML"
+msgstr "HTML"
+
+msgid "%s hinzufügen"
+msgstr "Add %s"

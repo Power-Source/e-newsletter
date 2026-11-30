@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Preheader',
+	'label' => __( 'Vorschautext', 'email-newsletter' ),
 	'icon' => 'PH',
 	'defaults' => array(
 		'text' => 'Few words summary',

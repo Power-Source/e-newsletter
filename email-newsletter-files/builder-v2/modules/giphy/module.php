@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Giphy',
+	'label' => __( 'GIF', 'email-newsletter' ),
 	'icon' => 'GI',
 	'defaults' => array(
 		'gif_url' => '',

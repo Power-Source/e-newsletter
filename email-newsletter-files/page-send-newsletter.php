@@ -6,6 +6,19 @@
     $newsletter_data = $this->get_newsletter_data( $_REQUEST['newsletter_id'] );
 
     $groups = $this->get_groups();
+    $rejected_send = ! empty( $this->send_check_error ) && 'POST' === $_SERVER['REQUEST_METHOD'];
+    $selected_targets = array();
+    if ( $rejected_send && isset( $_POST['target'] ) && is_array( $_POST['target'] ) ) {
+        $posted_targets = wp_unslash( $_POST['target'] );
+        foreach ( array( 'groups', 'roles', 'm2', 'membership_levels' ) as $target_type ) {
+            if ( isset( $posted_targets[ $target_type ] ) && is_array( $posted_targets[ $target_type ] ) ) {
+                $selected_targets[ $target_type ] = array_map( 'strval', array_filter( $posted_targets[ $target_type ], 'is_scalar' ) );
+            }
+        }
+        if ( isset( $posted_targets['site_admins'] ) && is_string( $posted_targets['site_admins'] ) ) {
+            $selected_targets['site_admins'] = $posted_targets['site_admins'];
+        }
+    }
 
     //Display status message
     if ( isset( $_GET['updated'] ) ) {
@@ -17,6 +30,9 @@
         <h2><?php _e( 'Newsletter senden:', 'email-newsletter' ) ?> "<?php echo htmlspecialchars( $newsletter_data['subject'] );?>" <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'newsletters-builder-v2', 'newsletter_id' => intval( $newsletter_data['newsletter_id'] ), 'return' => wp_unslash( $_SERVER['REQUEST_URI'] ) ), admin_url( 'admin.php' ) ) ); ?>" class="add-new-h2"><?php _e( 'Edit', 'email-newsletter' ) ?></a></h2>
 
         <p><?php _e( 'Auf dieser Seite kannst Du den Newsletter an die ausgewählten Gruppen senden.', 'email-newsletter' ) ?></p>
+        <?php if ( $rejected_send ) : ?>
+            <div class="notice notice-error" role="alert"><p><?php echo esc_html( $this->send_check_error ); ?></p></div>
+        <?php endif; ?>
 
         <?php
 
@@ -24,13 +40,23 @@
             $send_id        = $_REQUEST['send_id'];
             $newsletter_id  = $_REQUEST['newsletter_id'];
 
-            $count_send_members = $this->get_count_send_members( $send_id );
+            $count_send_members = intval( $this->get_count_send_members( $send_id ) );
+            $count_sent = intval( $this->get_count_send_members( $send_id, 'sent' ) );
+            $count_bounced = intval( $this->get_count_send_members( $send_id, 'bounced' ) );
+            $count_cron = intval( $this->get_count_send_members( $send_id, 'by_cron' ) );
+            $count_total = $count_send_members + $count_sent + $count_bounced + $count_cron;
         ?>
             <center>
-                <p>Der Newsletter wurde an <span id="count_sent">0</span> von <?php echo $count_send_members; ?> Mitgliedern gesendet</p>
+                <p aria-live="polite">
+                    <?php esc_html_e( 'Gesendet:', 'email-newsletter' ); ?> <span id="count_sent"><?php echo $count_sent; ?></span> |
+                    <?php esc_html_e( 'Unzustellbar:', 'email-newsletter' ); ?> <span id="count_bounced"><?php echo $count_bounced; ?></span> |
+                    <?php esc_html_e( 'Manuell wartend:', 'email-newsletter' ); ?> <span id="count_waiting"><?php echo $count_send_members; ?></span> |
+                    <?php esc_html_e( 'Für CRON vorgemerkt:', 'email-newsletter' ); ?> <span id="count_cron"><?php echo $count_cron; ?></span>
+                </p>
+                <p id="send_error" class="notice notice-error" role="alert" hidden></p>
                 <div class="enewsletter_progressbar">
                     <div id="progressbar" style="position: relative; width: 100%; max-width: 400px; margin: 20px auto;">
-                        <progress id="progressbar_value" value="0" max="100" style="width: 100%; height: 30px; border: 1px solid #ccc; border-radius: 4px;"></progress>
+                        <progress id="progressbar_value" value="<?php echo $count_total ? esc_attr( ( $count_sent + $count_bounced ) * 100 / $count_total ) : 0; ?>" max="100" style="width: 100%; height: 30px; border: 1px solid #ccc; border-radius: 4px;"></progress>
                         <span id="progressbar_text" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-weight: bold; color: #333; pointer-events: none;">
                             <?php echo _e( "Senden", 'email-newsletter' ) ?>
                         </span>
@@ -53,11 +79,7 @@
             <script type="text/javascript">
                 jQuery( document ).ready( function() {
                     var pause = 0;
-
-                    jQuery( function() {
-                        // Using native HTML5 progress element instead of jQuery UI progressbar
-                        jQuery( "#progressbar_value" ).attr( 'value', 0 );
-                    });
+                    var inFlight = false;
 
                     jQuery( '#send_cron' ).on('click', function () {
                         pause = 1;
@@ -83,40 +105,49 @@
 
                     });
 
-                    var count_email = <?php echo $count_send_members ; ?>;
-//                    var step = Math.round( 100 / count_email + 0.4 )
-                    var step = 100 / count_email
-                    var send = 1;
+                    function stopOnError(message) {
+                        pause = 1;
+                        jQuery('#send_pause, #send_cron').prop('disabled', true);
+                        jQuery('#progressbar_text').text(<?php echo wp_json_encode( __( 'Versand angehalten', 'email-newsletter' ) ); ?>);
+                        jQuery('#send_error').text(message + ' ' + <?php echo wp_json_encode( __( 'Der letzte Versandstatus kann unklar sein. Bitte prüfe die Versandliste und die Einstellungen, bevor Du fortsetzt.', 'email-newsletter' ) ); ?>).prop('hidden', false);
+                    }
 
                     jQuery.fn.send_email = function ( ) {
+                        if (inFlight) return;
+                        inFlight = true;
+                        jQuery('#send_cron').prop('disabled', true);
                         jQuery.ajax({
                             type: 'POST',
                             url: ajaxurl,
-                            data: 'action=send_email_to_member&send_id=<?php echo $send_id ; ?>&check_key=<?php echo rawurlencode( isset( $_REQUEST["check_key"] ) ? $_REQUEST["check_key"] : '' ); ?>',
-                            success: function( html ){
-                                if ( 'ok' == html.trim() ) {
-
-                                    jQuery( '#count_sent' ).html( send );
-
-                                    value = step * send;
-
-                                    // Update native HTML5 progress element
-                                    jQuery( "#progressbar_value" ).attr( 'value', value );
-
-                                    send++;
+                            dataType: 'json',
+                            data: { action: 'send_email_to_member', send_id: <?php echo intval( $send_id ); ?>, check_key: <?php echo wp_json_encode( isset( $_REQUEST['check_key'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['check_key'] ) ) : '' ); ?>, response_format: 'json' },
+                            success: function( response ){
+                                inFlight = false;
+                                jQuery('#send_cron').prop('disabled', false);
+                                if (!response || !response.success || !response.data) {
+                                    stopOnError(response && response.data && response.data.message ? response.data.message : <?php echo wp_json_encode( __( 'Der Versand konnte nicht fortgesetzt werden.', 'email-newsletter' ) ); ?>);
+                                    return;
+                                }
+                                var counts = response.data;
+                                var total = counts.sent + counts.bounced + counts.waiting + counts.cron;
+                                jQuery('#count_sent').text(counts.sent);
+                                jQuery('#count_bounced').text(counts.bounced);
+                                jQuery('#count_waiting').text(counts.waiting);
+                                jQuery('#count_cron').text(counts.cron);
+                                jQuery('#progressbar_value').val(total ? (counts.sent + counts.bounced) * 100 / total : 0);
+                                if ( !counts.done ) {
                                     if ( 1 != pause )
                                         jQuery( this ).send_email();
-
-
-                                } else if ( 'end' == html.trim()) {
+                                } else {
                                      jQuery( "#send_pause" ).hide();
                                      jQuery( "#send_cron" ).hide();
-                                     jQuery( "#progressbar_text" ).html( '<?php echo _e( 'Fertig', 'email-newsletter' ) ?>' );
-									 jQuery( "#send_cancel" ).val('finish');
-                                     jQuery( "#progressbar_value" ).fadeOut();
-                                } else {
-                                    alert( html );
+                                     jQuery( "#progressbar_text" ).text(<?php echo wp_json_encode( __( 'Manuelle Warteschlange abgeschlossen', 'email-newsletter' ) ); ?>);
+									 jQuery( "#send_cancel" ).val(<?php echo wp_json_encode( __( 'Zurück', 'email-newsletter' ) ); ?>);
                                 }
+                            },
+                            error: function() {
+                                inFlight = false;
+                                stopOnError(<?php echo wp_json_encode( __( 'Die Verbindung zum Server ist fehlgeschlagen.', 'email-newsletter' ) ); ?>);
                             }
                         });
                     };
@@ -129,15 +160,36 @@
 
         <?php
         } else {
+        $send_check = $this->get_manual_send_check( intval( $newsletter_data['newsletter_id'] ) );
         ?>
 
         <form action="" method="post" id="send_form">
             <input type="hidden" name="_wpnonce" value="<?php echo esc_attr( $admin_action_nonce ); ?>">
             <input type="hidden" name="newsletter_id" value="<?php echo $newsletter_data["newsletter_id"];?>">
-            <input type="hidden" name="cron" id="cron" value="">
-            <input type="hidden" name="cron_time" id="cron_time" value="" />
+            <input type="hidden" name="cron" id="cron" value="<?php echo $rejected_send && isset( $_POST['cron'] ) && 'cron' === $_POST['cron'] ? 'cron' : ''; ?>">
+            <input type="hidden" name="cron_time" id="cron_time" value="<?php echo $rejected_send && isset( $_POST['cron_time'] ) && 'cron_time' === $_POST['cron_time'] ? 'cron_time' : ''; ?>" />
             <input type="hidden" name="check_key" id="check_key" value="<?php echo $check_key; ?>">
             <input type="hidden" name="action" value="send">
+            <?php if ( $send_check ) : ?>
+                <input type="hidden" name="send_check_digest" value="<?php echo esc_attr( $send_check['digest'] ); ?>">
+                <section class="notice notice-info" aria-labelledby="enews-send-check-heading">
+                    <h3 id="enews-send-check-heading"><?php esc_html_e( 'Checkliste vor dem Versand', 'email-newsletter' ); ?></h3>
+                    <p><?php esc_html_e( 'Geprüft wird der gespeicherte Newsletter. Bitte prüfe auch Empfänger, Vorschau, Test-Mail und Versandzeitpunkt.', 'email-newsletter' ); ?></p>
+                    <p class="description"><?php esc_html_e( 'Der Inhalt wird beim Start übernommen; Betreff und Absender werden beim tatsächlichen Versand aus dem Newsletter gelesen.', 'email-newsletter' ); ?></p>
+                    <p><?php esc_html_e( 'Betreff:', 'email-newsletter' ); ?> <strong><?php echo esc_html( $newsletter_data['subject'] ); ?></strong><br>
+                        <?php esc_html_e( 'Absender:', 'email-newsletter' ); ?> <?php echo esc_html( $newsletter_data['from_name'] . ' <' . $newsletter_data['from_email'] . '>' ); ?></p>
+                    <?php if ( $send_check['warnings'] ) : ?>
+                        <ul>
+                            <?php foreach ( $send_check['warnings'] as $warning ) : ?>
+                                <li>⚠ <?php echo esc_html( $warning ); ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php else : ?>
+                        <p><?php esc_html_e( 'Bei den automatischen Prüfungen wurden keine Hinweise gefunden. Links wurden nicht auf Erreichbarkeit geprüft.', 'email-newsletter' ); ?></p>
+                    <?php endif; ?>
+                    <p><label><input type="checkbox" name="send_check_confirmed" value="1" required> <?php esc_html_e( 'Ich habe die Checkliste und gegebenenfalls die Hinweise geprüft und möchte den Versand starten.', 'email-newsletter' ); ?></label></p>
+                </section>
+            <?php endif; ?>
             <table cellpadding="10" cellspacing="10" class="widefat post table_slim">
 				<thead>
 					<tr>
@@ -150,11 +202,11 @@
 					<tr>
 						<td>
     						<p>
-    							<label><input type="checkbox" name="all_members" value="1" /> <strong><?php _e( 'Alle aktiven Mitglieder', 'email-newsletter' ) ?></strong> (<?php echo $this->get_count_members();?>)</label>
+                                <label><input type="checkbox" name="all_members" value="1" <?php checked( $rejected_send && isset( $_POST['all_members'] ) && '1' === $_POST['all_members'] ); ?> /> <strong><?php _e( 'Alle aktiven Mitglieder', 'email-newsletter' ) ?></strong> (<?php echo $this->get_count_members();?>)</label>
     						</p>
                             <p>
     							<?php
-    								$this->the_targets();
+                                    $this->the_targets( 1, 1, 1, 1, $selected_targets );
                                 ?>
                             </p>
                             <p class="description">
@@ -162,12 +214,12 @@
                             </p>
                             <p>
                                 <label>
-                                    <input type="checkbox" name="dont_send_duplicate" value="1" checked="checked" />
+                                    <input type="checkbox" name="dont_send_duplicate" value="1" <?php checked( ! $rejected_send || isset( $_POST['dont_send_duplicate'] ) ); ?> />
                                     <?php _e( "Sende nicht erneut an Personen, die diesen Newsletter bereits erhalten haben.", 'email-newsletter' ); ?>
                                 </label>
 
                                 <label>
-                                    <input type="checkbox" name="send_to_bounced" value="1" />
+                                    <input type="checkbox" name="send_to_bounced" value="1" <?php checked( $rejected_send && isset( $_POST['send_to_bounced'] ) ); ?> />
                                     <?php _e( "Sende an zurückgeprallte Mitglieder.", 'email-newsletter' ); ?>
                                 </label>
                             </p>
@@ -194,6 +246,13 @@
                                         $cur_aa = gmdate( 'Y', $time_adj );
                                         $cur_hh = gmdate( 'H', $time_adj );
                                         $cur_mn = gmdate( 'i', $time_adj );
+                                        if ( $rejected_send ) {
+                                            $cur_jj = isset( $_POST['jj'] ) ? zeroise( intval( $_POST['jj'] ), 2 ) : $cur_jj;
+                                            $cur_mm = isset( $_POST['mm'] ) ? zeroise( intval( $_POST['mm'] ), 2 ) : $cur_mm;
+                                            $cur_aa = isset( $_POST['aa'] ) ? intval( $_POST['aa'] ) : $cur_aa;
+                                            $cur_hh = isset( $_POST['hh'] ) ? zeroise( intval( $_POST['hh'] ), 2 ) : $cur_hh;
+                                            $cur_mn = isset( $_POST['mn'] ) ? zeroise( intval( $_POST['mn'] ), 2 ) : $cur_mn;
+                                        }
 
                                         $month = "";
                                         for ( $i = 1; $i < 13; $i = $i +1 ) {

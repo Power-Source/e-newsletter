@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Html',
+	'label' => __( 'HTML', 'email-newsletter' ),
 	'icon' => '</>',
 	'defaults' => array(
 		'html' => '',

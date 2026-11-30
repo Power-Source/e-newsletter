@@ -13,6 +13,222 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "X-Generator: node-wp-i18n 1.2.8\n"
 
+msgid "Wiederherstellungsentwurf separat gesichert."
+msgstr ""
+
+msgid "Wiederherstellungsentwurf wird gesichert …"
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gesichert werden. Bitte erneut versuchen oder den Newsletter manuell speichern."
+msgstr ""
+
+msgid "Diesen Entwurf wiederherstellen? Der aktuelle Inhalt im Editor wird ersetzt; der gespeicherte Newsletter bleibt unverändert."
+msgstr ""
+
+msgid "Der gespeicherte Newsletter wurde seit diesem Entwurf verändert. Beim späteren Speichern werden diese Änderungen überschrieben."
+msgstr ""
+
+msgid "Diesen Wiederherstellungsentwurf endgültig verwerfen?"
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht verarbeitet werden. Bitte lade die Seite neu."
+msgstr ""
+
+msgid "Entwurf wiederhergestellt. Erst „Newsletter speichern“ übernimmt ihn in den Newsletter."
+msgstr ""
+
+msgid "Der aktuelle Wiederherstellungsentwurf ist noch nicht gesichert."
+msgstr ""
+
+msgid "gespeicherter Newsletter verändert"
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gesichert werden. Trotzdem versuchen, den Newsletter zu speichern?"
+msgstr ""
+
+msgid "Der Editor wurde während der Wiederherstellung geändert. Bitte versuche es erneut."
+msgstr ""
+
+msgid "Direkt bearbeiten"
+msgstr ""
+
+msgid "Doppelklicken oder Eingabetaste zum Bearbeiten"
+msgstr ""
+
+msgid "Der gespeicherte Newsletter wurde seit dem Öffnen des Editors verändert. Dein Inhalt wurde noch nicht gespeichert."
+msgstr ""
+
+msgid "Du kannst zum Editor zurückkehren oder ausdrücklich bestätigen, dass Du die neuere Fassung überschreiben möchtest. Dein Wiederherstellungsentwurf bleibt erhalten, solange Du nicht erfolgreich speicherst."
+msgstr ""
+
+msgid "Neuere Fassung überschreiben und speichern"
+msgstr ""
+
+msgid "Zum Editor zurückkehren"
+msgstr ""
+
+msgid "Speicherkonflikt"
+msgstr ""
+
+msgid "Newsletter gespeichert, aber ein Wiederherstellungsentwurf konnte nicht entfernt werden. Bitte prüfe die Entwurfsliste."
+msgstr ""
+
+msgid "Beim Löschen konnten Wiederherstellungsentwürfe nicht vollständig entfernt werden. Bitte prüfe den Newsletter und die Datenbank."
+msgstr ""
+
+msgid "Der Newsletter konnte nicht vollständig gespeichert werden. Der Wiederherstellungsentwurf bleibt erhalten."
+msgstr ""
+
+msgid "Bitte wähle mindestens eine Empfängergruppe oder Rolle aus."
+msgstr ""
+
+msgid "Der Versand wurde nicht gestartet. Bitte prüfe die aktuelle Checkliste und bestätige sie erneut."
+msgstr ""
+
+msgid "Ungültiger Wiederherstellungsentwurf."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf ist ungültig oder zu groß."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf ist gerade gesperrt. Bitte versuche es erneut."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht zuverlässig gesichert werden."
+msgstr ""
+
+msgid "Ein neuerer Wiederherstellungsentwurf ist bereits vorhanden."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht gespeichert werden."
+msgstr ""
+
+msgid "Der Entwurf wurde inzwischen geändert oder entfernt. Bitte lade die Seite neu."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf ist ungültig."
+msgstr ""
+
+msgid "Der Wiederherstellungsentwurf konnte nicht verarbeitet werden."
+msgstr ""
+
+msgid "Der Betreff ist leer."
+msgstr ""
+
+msgid "Absendername oder Absenderadresse fehlen oder sind ungültig."
+msgstr ""
+
+msgid "Der Newsletter enthält möglicherweise keinen sichtbaren Inhalt."
+msgstr ""
+
+msgid "Ein personalisierter Abmeldelink wurde nicht erkannt. Bitte prüfe die Abmeldemöglichkeit."
+msgstr ""
+
+msgid "Ein Bild hat keinen Alternativtext. Bei rein dekorativen Bildern darf dieser leer sein."
+msgstr ""
+
+msgid "Mindestens ein Link ist leer oder wirkt ungültig. Es wurde nur die Form, nicht die Erreichbarkeit geprüft."
+msgstr ""
+
+msgid "Änderungen werden separat als Wiederherstellungsentwurf gesichert."
+msgstr ""
+
+msgid "Erneut sichern"
+msgstr ""
+
+msgid "Vorhandene Wiederherstellungsentwürfe:"
+msgstr ""
+
+msgid "Verwerfen"
+msgstr ""
+
+msgid "Entwürfe aktualisieren"
+msgstr ""
+
+msgid "Wähle einen Baustein in der Vorschau aus. Einfache Texte kannst Du per Doppelklick oder Eingabetaste direkt bearbeiten; formatierte Inhalte bleiben in den Einstellungen bearbeitbar. Leere Bausteine findest Du in der Struktur."
+msgstr ""
+
+msgid "Checkliste vor dem Versand"
+msgstr ""
+
+msgid "Geprüft wird der gespeicherte Newsletter. Bitte prüfe auch Empfänger, Vorschau, Test-Mail und Versandzeitpunkt."
+msgstr ""
+
+msgid "Der Inhalt wird beim Start übernommen; Betreff und Absender werden beim tatsächlichen Versand aus dem Newsletter gelesen."
+msgstr ""
+
+msgid "Absender:"
+msgstr ""
+
+msgid "Bei den automatischen Prüfungen wurden keine Hinweise gefunden. Links wurden nicht auf Erreichbarkeit geprüft."
+msgstr ""
+
+msgid "Ich habe die Checkliste und gegebenenfalls die Hinweise geprüft und möchte den Versand starten."
+msgstr ""
+
+msgid "Bild aus Mediathek wählen"
+msgstr ""
+
+msgid "Die Mediathek konnte nicht geöffnet werden."
+msgstr ""
+
+msgid "Das Bild konnte nicht übernommen werden."
+msgstr ""
+
+msgid "Erste Schritte mit PS-eNewsletter"
+msgstr ""
+
+msgid "Absender und Versand einrichten"
+msgstr ""
+
+msgid "Empfängergruppen prüfen oder anlegen"
+msgstr ""
+
+msgid "Abonnenten und ihre Anmeldung prüfen"
+msgstr ""
+
+msgid "Für ein Anmeldeformular auf Deiner Website kannst Du den Shortcode [enewsletter_subscribe] auf einer Seite einfügen."
+msgstr ""
+
+msgid "Newsletter erstellen und eine Test-Mail senden"
+msgstr ""
+
+msgid "Newsletter vor dem Versand prüfen"
+msgstr ""
+
+msgid "Öffnungen sind Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen."
+msgstr ""
+
+msgid "Öffnungsraten sind nur Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen. Auch die Reaktivität (Klicks im Verhältnis zu Öffnungen) kann dadurch verzerrt sein."
+msgstr ""
+
+msgid "Unzustellbar:"
+msgstr ""
+
+msgid "Gesendet:"
+msgstr ""
+
+msgid "Manuell wartend:"
+msgstr ""
+
+msgid "Für CRON vorgemerkt:"
+msgstr ""
+
+msgid "Versand angehalten"
+msgstr ""
+
+msgid "Der letzte Versandstatus kann unklar sein. Bitte prüfe die Versandliste und die Einstellungen, bevor Du fortsetzt."
+msgstr ""
+
+msgid "Der Versand konnte nicht fortgesetzt werden."
+msgstr ""
+
+msgid "Manuelle Warteschlange abgeschlossen"
+msgstr ""
+
+msgid "Die Verbindung zum Server ist fehlgeschlagen."
+msgstr ""
+
 #: e-newsletter.php:72
 msgid "Es gab ein Problem beim Bestimmen des Plugin-Pfads oder der URL"
 msgstr ""
@@ -3613,4 +3829,137 @@ msgstr ""
 
 #. Author URI of the plugin/theme
 msgid "https://psource.eimen.net/"
+msgstr ""
+
+#: email-newsletter-files/page-newsletters-builder-v2.php
+msgid "Du bearbeitest Newsletter #%1$d: %2$s"
+msgstr ""
+
+msgid "Bausteine ausblenden"
+msgstr ""
+
+msgid "Bausteine einblenden"
+msgstr ""
+
+msgid "Bausteine"
+msgstr ""
+
+msgid "Klicken zum Hinzufügen oder in die geöffnete Struktur ziehen."
+msgstr ""
+
+msgid "Vorlagen"
+msgstr ""
+
+msgid "Eine Vorlage ersetzt die aktuelle Struktur."
+msgstr ""
+
+msgid "Als Vorlage speichern"
+msgstr ""
+
+msgid "Vorlage löschen"
+msgstr ""
+
+msgid "Bausteine durchsuchen"
+msgstr ""
+
+msgid "Bausteine suchen ..."
+msgstr ""
+
+msgid "Wähle einen Baustein in der Vorschau aus, um ihn zu bearbeiten. Leere Bausteine findest Du in der Struktur."
+msgstr ""
+
+msgid "Struktur und Spalten bearbeiten"
+msgstr ""
+
+msgid "Hier kannst Du Abschnitte und Spalten anordnen und Bausteine per Drag-and-drop verschieben."
+msgstr ""
+
+msgid "Wähle einen Baustein in der Vorschau oder in der Struktur aus."
+msgstr ""
+
+msgid "Abschnitt"
+msgstr ""
+
+msgid "Zeile"
+msgstr ""
+
+msgid "Spalte"
+msgstr ""
+
+msgid "+ Zeile"
+msgstr ""
+
+msgid "Zeile löschen"
+msgstr ""
+
+msgid "+ Abschnitt"
+msgstr ""
+
+msgid "Abschnitt löschen"
+msgstr ""
+
+msgid "Baustein bearbeiten"
+msgstr ""
+
+msgid "Breite, Farben und Schrift für den gesamten Newsletter."
+msgstr ""
+
+msgid "Vorlage auswählen"
+msgstr ""
+
+msgid "Vorlage anwenden"
+msgstr ""
+
+msgid "Name für die Vorlage"
+msgstr ""
+
+msgid "Vorlage gespeichert."
+msgstr ""
+
+msgid "Vorlage gelöscht."
+msgstr ""
+
+msgid "Vorlage konnte nicht gespeichert werden."
+msgstr ""
+
+msgid "Vorlage konnte nicht gelöscht werden."
+msgstr ""
+
+msgid "Aktuelles Layout durch Vorlage ersetzen?"
+msgstr ""
+
+msgid "Vorlage angewendet."
+msgstr ""
+
+msgid "Inhalt über volle Breite"
+msgstr ""
+
+msgid "Hintergrundfarbe außen"
+msgstr ""
+
+msgid "Kopfzeile"
+msgstr ""
+
+msgid "Fußzeile"
+msgstr ""
+
+msgid "Aufmacher"
+msgstr ""
+
+msgid "Vorschautext"
+msgstr ""
+
+msgid "Trennlinie"
+msgstr ""
+
+msgid "Aktionsbereich"
+msgstr ""
+
+msgid "GIF"
+msgstr ""
+
+msgid "HTML"
+msgstr ""
+
+msgid "%s hinzufügen"
 msgstr ""

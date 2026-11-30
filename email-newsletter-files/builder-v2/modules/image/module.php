@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Image',
+	'label' => __( 'Bild', 'email-newsletter' ),
 	'icon' => 'IM',
 	'defaults' => array(
 		'media_id' => 0,

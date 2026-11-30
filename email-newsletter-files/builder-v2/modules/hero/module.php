@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Hero Section',
+	'label' => __( 'Aufmacher', 'email-newsletter' ),
 	'icon' => 'HR',
 	'defaults' => array(
 		'lock_full_width' => '1',
@@ -20,7 +20,7 @@ return array(
 	'fields' => array(
 		array( 'key' => 'image_url', 'label' => 'Bild-URL', 'type' => 'text' ),
 		array( 'key' => 'image_alt', 'label' => 'Bild Alt-Text', 'type' => 'text' ),
-		array( 'key' => 'eyebrow', 'label' => 'Eyebrow', 'type' => 'text' ),
+		array( 'key' => 'eyebrow', 'label' => 'Vortitel', 'type' => 'text' ),
 		array( 'key' => 'title', 'label' => 'Titel', 'type' => 'text' ),
 		array( 'key' => 'text', 'label' => 'Text', 'type' => 'textarea' ),
 		array( 'key' => 'button_label', 'label' => 'Button-Text', 'type' => 'text' ),

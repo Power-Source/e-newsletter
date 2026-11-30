@@ -113,6 +113,8 @@ function enews_stats_line_points( $series, $metric_key, $width = 620, $height = 
         </div>
     </div>
 
+    <p class="description" style="max-width:980px;"><?php esc_html_e( 'Öffnungsraten sind nur Schätzwerte: Blockierte Bilder können Öffnungen verhindern, automatische Datenschutz- und Proxy-Abrufe sie dagegen erhöhen. Auch die Reaktivität (Klicks im Verhältnis zu Öffnungen) kann dadurch verzerrt sein.', 'email-newsletter' ); ?></p>
+
     <h2><?php _e( 'KPI-Verlauf', 'email-newsletter' ); ?></h2>
     <?php if ( empty( $kpi_series ) ) : ?>
         <p><?php _e( 'Noch keine KPI-Verlaufsdaten vorhanden.', 'email-newsletter' ); ?></p>

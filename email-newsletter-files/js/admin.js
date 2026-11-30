@@ -335,12 +335,27 @@ jQuery( document ).ready( function() {
 
     var cron = 0;
     var assoontext = jQuery('#timestamp b').text();
+    if (jQuery('#cron_time').val() === 'cron_time') {
+        jQuery('#timestamp b').text(
+            jQuery('#mm option:selected').text() + ' ' + jQuery('#jj').val() + ', ' +
+            jQuery('#aa').val() + ' @ ' + jQuery('#hh').val() + ':' + jQuery('#mn').val()
+        );
+    }
 
     jQuery( '#add_cron' ).on('click', function() {
         cron = 1;
-        jQuery( '#send_form' )[0].submit();
+        jQuery( '#cron' ).val( 'cron' );
+        if (jQuery( '#send_form' )[0].requestSubmit) {
+            jQuery( '#send_form' )[0].requestSubmit();
+        } else {
+            jQuery( '#send_form' ).trigger('submit');
+        }
     });
 
+    jQuery( '#send_form input[type=submit]' ).on('click', function() {
+        cron = 0;
+        jQuery( '#cron' ).val( '' );
+    });
 
     jQuery( '#send_form' ).on('submit', function() {
         error = '1';

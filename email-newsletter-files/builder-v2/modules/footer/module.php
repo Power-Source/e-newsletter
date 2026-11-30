@@ -1,6 +1,6 @@
 <?php
 return array(
-	'label' => 'Footer',
+	'label' => __( 'Fußzeile', 'email-newsletter' ),
 	'icon' => 'FT',
 	'defaults' => array(
 		'lock_full_width' => '1',
